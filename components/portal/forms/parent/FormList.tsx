@@ -14,7 +14,7 @@ export type ListRow = {
   family_submitted_at: string | null;
 };
 
-const message = "inline-block py-2 font-semibold underline underline-offset-4";
+const message = "inline-flex min-h-11 items-center font-semibold underline underline-offset-4";
 
 function FormRow({ row, open, action, filled }: { row: ListRow; open: boolean; action: string | null; filled: boolean }) {
   const form = familyForms[row.form];

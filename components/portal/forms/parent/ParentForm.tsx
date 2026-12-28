@@ -99,7 +99,7 @@ export function ParentForm(props: ParentFormProps) {
       )}
       {justSent ? (
         <p role="status" tabIndex={-1} ref={(node) => node?.focus()} className="rounded-[14px] bg-[#e5eadc] p-5 text-base font-medium">
-          {form.title}: {sent.toLowerCase()} and sent to Goldleaf. Thank you.
+          {form.title}: {form.signature ? "signed and sent" : "sent"} to Goldleaf. Thank you.
         </p>
       ) : submittedAt ? (
         <p className="rounded-[14px] bg-[#e5eadc] p-5 text-base font-medium">{sent} on {formatDate(submittedAt)}.</p>

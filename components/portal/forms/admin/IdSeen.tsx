@@ -1,5 +1,6 @@
 "use client";
 
+import { Check } from "lucide-react";
 import { useOptimistic, useState, useTransition } from "react";
 
 export type SaveIdSeen = (input: { submissionId: string; index: number; seen: boolean }) => Promise<{ ok: boolean }>;
@@ -29,12 +30,16 @@ export function IdSeen({ name, ticks, seen, save }: {
   }
 
   return (
-    <div>
-      <label className="flex min-h-12 w-full max-w-xs items-center gap-3 rounded-lg border border-[#8a7a5c] bg-white px-3 print:hidden">
-        <input type="checkbox" checked={shown} aria-busy={pending} onChange={(event) => change(event.target.checked)} className="size-6 shrink-0 accent-[#06451d]" />
-        <span>Photo ID seen<span className="sr-only"> for {name}</span></span>
+    <div className="shrink-0">
+      <label className="relative inline-block cursor-pointer print:hidden">
+        <input type="checkbox" checked={shown} aria-busy={pending} onChange={(event) => change(event.target.checked)} className="peer absolute inset-0 m-0 size-full cursor-pointer opacity-0" />
+        <span className="pointer-events-none inline-flex min-h-12 min-w-40 items-center justify-center gap-2 rounded-lg border border-[#06451d] bg-white px-4 text-sm text-[#06451d] peer-checked:bg-[#06451d] peer-checked:text-white peer-hover:ring-1 peer-hover:ring-[#06451d] peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[#06451d] peer-active:translate-y-px">
+          {shown && <Check size={18} aria-hidden="true" />}
+          {shown ? "ID seen" : "ID not seen"}
+          <span className="sr-only"> for {name}</span>
+        </span>
       </label>
-      <p className="hidden print:block">{shown ? "Photo ID seen" : "Photo ID not seen"}</p>
+      <p className="hidden text-sm print:block">{shown ? "Photo ID seen" : "Photo ID not seen"}</p>
       <p role="status" className={`text-sm print:hidden ${failed ? "text-red-800" : ""}`}>
         {pending ? "Saving…" : failed ? "Not saved. Try again." : ""}
       </p>

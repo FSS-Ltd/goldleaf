@@ -1,10 +1,11 @@
+import { ChevronDown } from "lucide-react";
 import { familyForms, formKeys, type FormField, type FormKey } from "@/lib/portal/forms/definition";
 import { displayAnswer } from "@/lib/portal/forms/answers";
 import {
   changesFrom, latestBySigner, previousBySigner, submissionsOf,
   type AdminSubmission, type StoredField,
 } from "@/lib/portal/forms/safety";
-import { card, missingBox, muted, telHref, ukMoment } from "./format";
+import { chevron, disclosure, missingBox, muted, sectionHeading, telHref, ukDay, ukMoment } from "./format";
 import { Password } from "./Password";
 
 type Simple = Exclude<StoredField, { kind: "rows" }>;
@@ -79,7 +80,7 @@ function Answers({ submission }: { submission: AdminSubmission }) {
       {definition.intro && <p className="text-sm">{definition.intro}</p>}
       {definition.sections.map((section) => (
         <section key={section.id}>
-          <h4 className="!font-sans !text-base font-medium">{section.title}</h4>
+          <h4 className="!font-sans !text-[1em] !font-normal underline decoration-[#c9971c] underline-offset-4">{section.title}</h4>
           {section.intro && <p className="mt-1 text-sm">{section.intro}</p>}
           <dl className="mt-2 space-y-3 print:grid print:grid-cols-2 print:gap-x-6 print:gap-y-2 print:space-y-0">
             {section.fields.filter((field) => visible(field, answers)).map((field) => {
@@ -120,7 +121,7 @@ function Answers({ submission }: { submission: AdminSubmission }) {
         </div>
       )}
       {(definition.declaration || definition.confirmation) && (
-        <div className="rounded-lg bg-[#f6eee2] p-4 text-sm print:bg-white print:p-0">
+        <div className="border-t border-[#e3d7c3] pt-3 text-sm">
           {definition.declaration && (
             <>
               <p className={muted}>Declaration</p>
@@ -134,63 +135,86 @@ function Answers({ submission }: { submission: AdminSubmission }) {
   );
 }
 
-const fold = "mt-2 rounded-lg border border-[#e3d7c3] px-4 print:border-0 print:px-0";
-const summary = "min-h-12 cursor-pointer py-3 text-sm";
+const signedLine = (submission: AdminSubmission) =>
+  `${submission.signedName ? `Signed by ${submission.signedName}` : "Returned"}, ${ukDay(submission.submittedAt)}`;
 
-function FormCard({ form, all, hasDraft }: { form: FormKey; all: AdminSubmission[]; hasDraft: boolean }) {
-  const submissions = submissionsOf(all, form);
+function Chevron() {
+  return <ChevronDown size={20} aria-hidden="true" className={chevron} />;
+}
+
+/** One signer's latest version, with their earlier ones at the end of it. */
+function Current({ submission, all, title, heading }: { submission: AdminSubmission; all: AdminSubmission[]; title: string; heading: boolean }) {
+  const earlier = submissionsOf(all, submission.form)
+    .filter((other) => other.membershipId === submission.membershipId && other.id !== submission.id);
+  return (
+    <details data-current>
+      <summary className={disclosure}>
+        <span className="min-w-0 [overflow-wrap:anywhere]">
+          {heading ? <h3 className="!text-[1em] !font-normal">{title}</h3> : <span className="sr-only">{title}. </span>}
+          <span className={`block text-sm ${muted} print:hidden`}>{signedLine(submission)}</span>
+        </span>
+        <Chevron />
+      </summary>
+      <div className="pb-4 print:pb-2">
+        <Signed submission={submission} all={all} />
+        <Answers submission={submission} />
+        {earlier.length > 0 && (
+          <div className="mt-4 print:hidden">
+            <p className={`text-sm ${muted}`}>Earlier versions</p>
+            <div className="divide-y divide-[#e3d7c3] border-y border-[#e3d7c3]">
+              {earlier.map((other) => (
+                <details key={other.id}>
+                  <summary className={`${disclosure} text-sm`}>
+                    <span>Version {other.version}, {ukDay(other.submittedAt)}<span className="sr-only">: {title}</span></span>
+                    <Chevron />
+                  </summary>
+                  <div className="pb-4">
+                    <Signed submission={other} all={all} />
+                    <Answers submission={other} />
+                  </div>
+                </details>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    </details>
+  );
+}
+
+function FormRow({ form, all, hasDraft }: { form: FormKey; all: AdminSubmission[]; hasDraft: boolean }) {
   const current = latestBySigner(all, form);
-  const earlier = submissions.filter((submission) => !current.includes(submission));
-  const heading = `form-${form}`;
-  const title = submissions[0]?.definition?.title ?? familyForms[form].title;
-  if (!submissions.length) {
+  const title = submissionsOf(all, form)[0]?.definition?.title ?? familyForms[form].title;
+  if (!current.length) {
     return (
-      <section aria-labelledby={heading} className={`${missingBox} break-inside-avoid`}>
-        <h3 id={heading} className="!text-lg">{title}</h3>
-        <p className="mt-2">Not returned{hasDraft && ". Draft started"}</p>
-      </section>
+      <li className="break-inside-avoid py-2">
+        <div className="border-l-4 border-dashed border-[#8a7a5c] pl-3">
+          <h3 className="!text-[1em] !font-normal">{title}</h3>
+          <p className={`text-sm ${muted}`}>Not returned{hasDraft && ". Draft started"}</p>
+        </div>
+      </li>
     );
   }
+  if (current.length === 1) {
+    return <li><Current submission={current[0]} all={all} title={title} heading /></li>;
+  }
   return (
-    <section aria-labelledby={heading} className={`${card} !p-4 sm:!p-6 print:border-0 print:border-t print:!p-0 print:!pt-3`}>
-      <h3 id={heading} className="!text-lg print:break-after-avoid">{title}</h3>
-      {current.length > 1 && <p className="mt-1 text-sm">Returned by {current.length === 2 ? "two" : current.length} parents</p>}
-      {current.map((submission, index) => (
-        <div key={submission.id} className={`mt-3 ${index ? "print:border-t print:border-[#e3d7c3] print:pt-3" : ""}`}>
-          <Signed submission={submission} all={all} />
-          <details data-current className={fold}>
-            <summary className={`${summary} print:hidden`}>
-              Read the full form<span className="sr-only">: {title}{submission.signedName && `, ${submission.signedName}`}</span>
-            </summary>
-            <div className="pb-4 print:pb-0"><Answers submission={submission} /></div>
-          </details>
-        </div>
-      ))}
-      {earlier.length > 0 && (
-        <div className="mt-4 print:hidden">
-          <p className={`text-sm ${muted}`}>Earlier versions</p>
-          {earlier.map((submission) => (
-            <details key={submission.id} className={fold}>
-              <summary className={summary}>
-                Version {submission.version}{submission.signedName && `, ${submission.signedName}`}<span className="sr-only">: {title}</span>
-              </summary>
-              <div className="pb-4">
-                <Signed submission={submission} all={all} />
-                <Answers submission={submission} />
-              </div>
-            </details>
-          ))}
-        </div>
-      )}
-    </section>
+    <li className="pt-3">
+      <h3 className="!text-[1em] !font-normal print:break-after-avoid">{title}</h3>
+      <div className="divide-y divide-[#e3d7c3] pl-3">
+        {current.map((submission) => <Current key={submission.id} submission={submission} all={all} title={title} heading={false} />)}
+      </div>
+    </li>
   );
 }
 
 export function FormRecords({ all, drafts }: { all: AdminSubmission[]; drafts: FormKey[] }) {
   return (
-    <section id="forms" aria-labelledby="forms-heading" className="mt-6 scroll-mt-4 space-y-4 print:mt-0 print:break-before-page">
-      <h2 id="forms-heading" className="!text-xl print:break-after-avoid">Forms</h2>
-      {formKeys.map((form) => <FormCard key={form} form={form} all={all} hasDraft={drafts.includes(form)} />)}
+    <section id="forms" aria-labelledby="forms-heading" className="mt-8 scroll-mt-4 print:mt-0 print:break-before-page">
+      <h2 id="forms-heading" className={sectionHeading}>Forms</h2>
+      <ul className="divide-y divide-[#e3d7c3] border-b border-[#e3d7c3]">
+        {formKeys.map((form) => <FormRow key={form} form={form} all={all} hasDraft={drafts.includes(form)} />)}
+      </ul>
     </section>
   );
 }

@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { familyForms, type FormKey } from "./portal/forms/definition";
 import {
-  changesFrom, childProfile, collectionLists, collectorsOf, groupStatus, parseDefinition, safetyFacts, submissionRow,
+  changesFrom, childProfile, collection, collectorsOf, groupStatus, namedTag, parseDefinition, safetyFacts, submissionRow,
   type AdminSubmission, type SafetyFact,
 } from "./portal/forms/safety";
 
@@ -51,7 +51,7 @@ test("a signer whose access was removed still counts", () => {
 
 test("not returned is never the same as No", () => {
   const none = safetyFacts([]);
-  assert.deepEqual(none.map((item) => item.missing), ["Registration form not returned", "Health form not returned", "Emergency contacts and collection form not returned", "Photo consent form not returned"]);
+  assert.deepEqual(none.map((item) => item.missing), ["Registration form not returned", "Health form not returned", "Photo consent form not returned"]);
   assert.doesNotMatch(JSON.stringify(none), /No allergies|No contact restrictions/);
   const no = fact([sub("health", mum, 1, { hasAllergies: false })], "allergies");
   assert.equal(no.missing, null);
@@ -66,11 +66,25 @@ test("blank medical answers read Left blank, not None", () => {
   }
 });
 
-test("consent is raised only when the answer is No", () => {
-  assert.equal(safetyFacts([sub("health", mum, 1, { firstAidConsent: true, emergencyConsent: true })]).some((item) => item.key === "consent"), false);
-  const item = fact([sub("health", mum, 1, { firstAidConsent: true, emergencyConsent: false }), sub("health", dad, 2, { firstAidConsent: true, emergencyConsent: true })], "consent");
+test("both consents are always listed, and a refusal stays a concern beside the other parent's Yes", () => {
+  const given = safetyFacts([sub("health", mum, 1, { firstAidConsent: true, emergencyConsent: true })]);
+  for (const key of ["firstAid", "emergencyTreatment"]) assert.match(text(given.find((item) => item.key === key)!), /"Yes"/);
+  const item = fact([sub("health", mum, 1, { emergencyConsent: false }), sub("health", dad, 2, { emergencyConsent: true })], "emergencyTreatment");
   assert.equal(item.differs, true);
-  assert.match(text(item), /Emergency medical treatment: No consent/);
+  assert.deepEqual(item.groups.map((group) => [group.concern, group.items[0].title]), [[true, "No"], [false, "Yes"]]);
+  assert.match(text(fact([sub("health", mum, 1, {})], "firstAid")), /Not answered/);
+});
+
+test("the GP name and phone are listed", () => {
+  const item = fact([sub("health", mum, 1, { gpName: "Dr Test", gpPhone: "01233 900111" })], "gp");
+  assert.deepEqual(item.groups[0].items[0], { title: "Dr Test", details: [{ label: "GP phone", text: "01233 900111", tel: true }] });
+});
+
+test("two parents with the same restriction words give them once", () => {
+  const yes = { contactRestriction: true, contactDetails: "Test Person must not collect" };
+  const item = fact([sub("registration", mum, 1, yes), sub("registration", dad, 2, { ...yes, contactDetails: " test person  must not collect " })], "restrictions");
+  assert.equal(item.groups.length, 1);
+  assert.equal(item.groups[0].from.length, 2);
 });
 
 test("photo uses not allowed come from any signer", () => {
@@ -79,31 +93,40 @@ test("photo uses not allowed come from any signer", () => {
   assert.doesNotMatch(text(item), /record learning/);
 });
 
-test("ID ticks map to collector positions and need every matching form to count", () => {
-  const two = { collectors: [adult, { ...adult, name: "Test Uncle" }], password: "bluebell" };
-  const first = sub("collection", mum, 1, two, { id_seen_indexes: [1] });
-  assert.deepEqual(collectorsOf(first).map((person) => [person.index, person.name, person.idSeen]), [[0, "Test Aunt", false], [1, "Test Uncle", true]]);
-  const second = sub("collection", dad, 2, { ...two, collectors: [...two.collectors].reverse() }, { id_seen_indexes: [0] });
-  const lists = collectionLists([first, second]);
-  assert.equal(lists.length, 1);
-  assert.equal(lists[0].from.length, 2);
-  assert.deepEqual(lists[0].people.map((person) => [person.name, person.seen, person.ticks.map((tick) => tick.index)]), [["Test Uncle", true, [0, 1]], ["Test Aunt", false, [1, 0]]]);
+test("each collector is listed once, with who named them", () => {
+  const uncle = { ...adult, name: "Test Uncle", mobile: "07700 900002" };
+  const lists = collection([
+    sub("collection", mum, 1, { collectors: [adult], password: "bluebell" }),
+    sub("collection", dad, 2, { collectors: [{ ...adult, name: " test  aunt", mobile: "07700900000" }, uncle], password: "bluebell" }),
+  ]);
+  assert.deepEqual(lists.people.map((person) => [person.name, namedTag(person.namedBy, lists.from.length)]), [[" test  aunt", "Named by both parents"], ["Test Uncle", "Named by Test Dad only"]]);
+  assert.equal(lists.passwords.length, 1);
+  assert.equal(namedTag(lists.people[0].namedBy, 1), null);
 });
 
-test("different collector lists or passwords stay separate and attributed", () => {
-  const base = { collectors: [adult], password: "bluebell" };
-  const other = { ...base, collectors: [adult, { ...adult, name: "Test Uncle" }] };
-  for (const theirs of [other, { ...base, password: "poppy" }]) {
-    const lists = collectionLists([sub("collection", mum, 1, base), sub("collection", dad, 2, theirs)]);
-    assert.deepEqual(lists.map((list) => [list.from.map((source) => source.signedName), list.password]), [[["Test Dad"], theirs.password], [["Test Mum"], "bluebell"]]);
-  }
+test("the same name with a different number stays two people", () => {
+  const lists = collection([sub("collection", mum, 1, { collectors: [adult] }), sub("collection", dad, 2, { collectors: [{ ...adult, mobile: "07700 900009" }] })]);
+  assert.deepEqual(lists.people.map((person) => person.mobile), ["07700 900009", "07700 900000"]);
+});
+
+test("ID ticks save to every form and show seen only when all say so", () => {
+  const two = { collectors: [adult, { ...adult, name: "Test Uncle" }] };
+  const first = sub("collection", mum, 1, two, { id_seen_indexes: [1] });
+  assert.deepEqual(collectorsOf(first).map((person) => [person.index, person.idSeen]), [[0, false], [1, true]]);
+  const second = sub("collection", dad, 2, { collectors: [...two.collectors].reverse() }, { id_seen_indexes: [0] });
+  assert.deepEqual(collection([first, second]).people.map((person) => [person.name, person.seen, person.ticks.map((tick) => tick.index)]), [["Test Uncle", true, [0, 1]], ["Test Aunt", false, [1, 0]]]);
+});
+
+test("different passwords stay separate and attributed", () => {
+  const lists = collection([sub("collection", mum, 1, { password: "bluebell" }), sub("collection", dad, 2, { password: "poppy" })]);
+  assert.deepEqual(lists.passwords.map((row) => [row.password, row.from.map((source) => source.signedName)]), [["poppy", ["Test Dad"]], ["bluebell", ["Test Mum"]]]);
 });
 
 test("changed collectors and password are flagged, and no password reaches the facts", () => {
   const before = sub("collection", mum, 1, { collectors: [adult], password: "bluebell" });
   const after = sub("collection", mum, 2, { collectors: [{ ...adult, mobile: "07700 900001" }], password: "daisy" });
   assert.deepEqual(changesFrom(before, after), ["Who may collect", "Collection password"]);
-  assert.deepEqual(collectionLists([before, after])[0].from[0].changed, ["Who may collect", "Collection password"]);
+  assert.deepEqual(collection([before, after]).from[0].changed, ["Who may collect", "Collection password"]);
   assert.doesNotMatch(JSON.stringify(safetyFacts([before, after])), /bluebell|daisy/);
 });
 
@@ -126,9 +149,11 @@ test("a parent dropping their own allergy is flagged as changed", () => {
   assert.deepEqual(item.groups[0].from[0].changed, ["Allergies"]);
 });
 
-test("emergency contacts carry phone links", () => {
-  const item = fact([sub("collection", mum, 1, { contacts: [adult] })], "emergency");
-  assert.equal(item.groups[0].items[0].details.find((detail) => detail.label === "Mobile")!.tel, true);
+test("emergency contacts are listed once each, keeping the other number either parent gave", () => {
+  const lists = collection([sub("collection", mum, 1, { contacts: [{ ...adult, otherPhone: "01233 900000" }] }), sub("collection", dad, 2, { contacts: [adult] })]);
+  assert.equal(lists.contacts.length, 1);
+  assert.equal(lists.contacts[0].otherPhone, "01233 900000");
+  assert.equal(namedTag(lists.contacts[0].namedBy, 2), "Named by both parents");
 });
 
 test("a malformed stored definition is rejected, not thrown, and safety still reads answers", () => {
@@ -172,13 +197,13 @@ test("a change is reported only under the fact that changed", () => {
   const facts = safetyFacts([health1, health2, before, after]);
   const changed = Object.fromEntries(facts.map((item) => [item.key, item.groups.flatMap((group) => group.from.flatMap((source) => source.changed))]));
   assert.deepEqual(changed.allergies, ["Allergies"]);
-  assert.deepEqual(collectionLists([before, after])[0].from[0].changed, ["Collection password"]);
-  for (const key of ["emergency", "conditions", "medication", "dietary", "photos"]) assert.deepEqual(changed[key] ?? [], []);
+  assert.deepEqual(collection([before, after]).from[0].changed, ["Collection password"]);
+  for (const key of ["conditions", "medication", "dietary", "photos"]) assert.deepEqual(changed[key] ?? [], []);
 });
 
 test("facts run in the order they are needed at the door", () => {
   const keys = safetyFacts([sub("health", mum, 1, { emergencyConsent: false }), sub("registration", mum, 1, {}), sub("collection", mum, 1, {}), sub("photos", mum, 1, {})]).map((item) => item.key);
-  assert.deepEqual(keys, ["restrictions", "allergies", "conditions", "medication", "consent", "emergency", "dietary", "photos"]);
+  assert.deepEqual(keys, ["restrictions", "allergies", "conditions", "medication", "firstAid", "emergencyTreatment", "gp", "dietary", "photos"]);
 });
 
 test("the stored confirmation tick is kept with the wording", () => {

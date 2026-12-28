@@ -1,12 +1,12 @@
 import Link from "next/link";
 import { ageFrom } from "@/lib/portal/forms/answers";
 import type { FormKey } from "@/lib/portal/forms/definition";
-import { childProfile, collectionLists, safetyFacts, type AdminSubmission } from "@/lib/portal/forms/safety";
+import { childProfile, collection, safetyFacts, type AdminSubmission } from "@/lib/portal/forms/safety";
 import { ukDay } from "./format";
 import { FormRecords } from "./FormRecord";
 import type { SaveIdSeen } from "./IdSeen";
 import { PrintButton } from "./PrintButton";
-import { Collecting, FactSection } from "./SafetyGlance";
+import { Collecting, Contacts, Facts, Section } from "./SafetyGlance";
 
 /* Every character that could end the string or the style element becomes a CSS escape. */
 const cssString = (value: string) => `"${value.replace(/[^\p{L}\p{N} ]/gu, (char) => `\\${char.codePointAt(0)!.toString(16)} `)}"`;
@@ -38,7 +38,8 @@ export function ChildRecord({ childName, familyId, familyName, submissions, draf
 }) {
   const { dateOfBirth, preferredName } = childProfile(submissions);
   const [restrictions, ...facts] = safetyFacts(submissions);
-  const health = ["health", "allergies", "conditions", "medication", "consent"];
+  const lists = collection(submissions);
+  const other = ["dietary", "photos"];
   return (
     <article className="max-w-3xl print:max-w-none">
       <style media="print">{printCss(childName)}</style>
@@ -57,12 +58,17 @@ export function ChildRecord({ childName, familyId, familyName, submissions, draf
       </p>
       <nav aria-label="On this page" className="flex flex-wrap gap-1.5 print:hidden">
         {jumps.map(([id, label]) => (
-          <a key={id} href={`#${id}`} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-[#e3d7c3] bg-white px-2.5 text-sm underline">{label}</a>
+          <a key={id} href={`#${id}`} className="inline-flex min-h-11 min-w-11 items-center justify-center px-2.5 text-sm underline first:pl-0">{label}</a>
         ))}
       </nav>
-      <Collecting childName={childName} restrictions={restrictions} lists={collectionLists(submissions)} save={save} />
-      <FactSection id="health" title="Health" facts={facts.filter((fact) => health.includes(fact.key))} />
-      <FactSection id="contacts" title="Contacts, food and photos" facts={facts.filter((fact) => !health.includes(fact.key))} />
+      <Collecting childName={childName} restrictions={restrictions} lists={lists} save={save} />
+      <Section id="health" title="Health">
+        <Facts facts={facts.filter((fact) => !other.includes(fact.key))} />
+      </Section>
+      <Section id="contacts" title="Contacts, food and photos">
+        <Contacts lists={lists} />
+        <Facts facts={facts.filter((fact) => other.includes(fact.key))} />
+      </Section>
       <FormRecords all={submissions} drafts={drafts} />
     </article>
   );

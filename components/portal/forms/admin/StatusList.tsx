@@ -1,12 +1,17 @@
-import { CircleCheck, CircleDashed, PencilLine } from "lucide-react";
+import { ChevronDown, CircleCheck, CircleDashed, PencilLine } from "lucide-react";
 import Link from "next/link";
 import { formKeys } from "@/lib/portal/forms/definition";
 import type { ChildStatus, FamilyStatus } from "@/lib/portal/forms/safety";
-import { card, muted, shortTitles, ukDay } from "./format";
+import { card, chevron, disclosure, muted, shortTitles, ukDay, ukShortDay } from "./format";
 
 function Status({ entry }: { entry: ChildStatus["forms"][number] }) {
   const [Icon, words] = entry.submittedAt
-    ? [CircleCheck, <>Returned <span className="whitespace-nowrap">{ukDay(entry.submittedAt)}</span></>]
+    ? [CircleCheck, (
+        <time key="returned" dateTime={entry.submittedAt} title={ukDay(entry.submittedAt)}>
+          <span aria-hidden="true">Returned <span className="whitespace-nowrap">{ukShortDay(entry.submittedAt)}</span></span>
+          <span className="sr-only">Returned {ukDay(entry.submittedAt)}</span>
+        </time>
+      )]
     : entry.hasDraft
       ? [PencilLine, "Draft started"]
       : [CircleDashed, "Not returned"];
@@ -41,7 +46,7 @@ export function StatusList({ families }: { families: FamilyStatus[] }) {
   return (
     <>
       <p className="mt-3">
-        {complete} of {children.length} {children.length === 1 ? "child has" : "children have"} all five required forms returned.
+        {complete} of {children.length} {children.length === 1 ? "child" : "children"} {complete === 1 || children.length === 1 ? "has" : "have"} all five required forms returned.
       </p>
       <div className="mt-6 space-y-6 lg:hidden">
         {families.map((family) => (
@@ -53,7 +58,10 @@ export function StatusList({ families }: { families: FamilyStatus[] }) {
                   <ChildLink child={child} />
                   <Missing child={child} />
                   <details className="mt-1">
-                    <summary className="min-h-11 cursor-pointer py-3 text-sm">Each form<span className="sr-only"> for {child.childName}</span></summary>
+                    <summary className={`${disclosure} text-sm`}>
+                      <span>Show all six forms<span className="sr-only"> for {child.childName}</span></span>
+                      <ChevronDown size={20} aria-hidden="true" className={chevron} />
+                    </summary>
                     <dl className="divide-y divide-[#e3d7c3]">
                       {ordered(child).map((entry) => (
                         <div key={entry.form} className="flex flex-wrap justify-between gap-x-4 gap-y-1 py-2">

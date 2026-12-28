@@ -117,7 +117,7 @@ const item = (title: string, details: SafetyDetail[] = []): SafetyItem => ({ tit
 const reportedChanges: Record<string, string[]> = {
   allergies: ["Allergies"],
   restrictions: ["Contact restrictions"],
-  collectors: ["Who may collect", "Collection password"],
+  collection: ["Who may collect", "Collection password"],
 };
 
 function sourceOf(all: AdminSubmission[], submission: AdminSubmission, key: string): SafetySource {
@@ -136,7 +136,7 @@ function fact(all: AdminSubmission[], form: FormKey, key: string, title: string,
   const groups = new Map<string, SafetyGroup>();
   for (const submission of latestBySigner(all, form)) {
     const reading = read(submission);
-    const id = reading.items.map((entry) => same([entry.title, ...entry.details.map((d) => d.text)].join("|"))).sort().join("\n");
+    const id = reading.items.map((entry) => [entry.title, ...entry.details.map((d) => d.text)].map(same).join("|")).sort().join("\n");
     const source = sourceOf(all, submission, key);
     const group = groups.get(id);
     if (group) group.from.push(source);
@@ -195,24 +195,17 @@ export function safetyFacts(all: AdminSubmission[]): SafetyFact[] {
       fact(all, "health", "conditions", "Medical conditions", freeText("conditions")),
       fact(all, "health", "medication", "Regular medication", freeText("medication")),
     );
-    const consent = fact(all, "health", "consent", "Medical consent", ({ answers }) => {
-      const refused = ([["firstAidConsent", "First aid"], ["emergencyConsent", "Emergency medical treatment"]] as const)
-        .filter(([id]) => answers[id] !== true)
-        .map(([id, label]) => item(`${label}: ${answers[id] === false ? "No consent" : "Not answered"}`));
-      return refused.length ? { concern: true, items: refused } : { concern: false, items: [item("Consent given for first aid and emergency treatment")] };
-    });
-    if (consent.groups.some((group) => group.concern)) facts.push(consent);
+    for (const [id, key, title] of [["firstAidConsent", "firstAid", "First aid consent"], ["emergencyConsent", "emergencyTreatment", "Emergency treatment consent"]]) {
+      facts.push(fact(all, "health", key, title, ({ answers }) => ({
+        concern: answers[id] !== true,
+        items: [item(answers[id] === true ? "Yes" : answers[id] === false ? "No" : "Not answered")],
+      })));
+    }
+    facts.push(fact(all, "health", "gp", "GP", ({ answers }) => ({
+      concern: false,
+      items: [item(textOf(answers.gpName) || "Left blank", phone("GP phone", answers.gpPhone))],
+    })));
   }
-
-  if (!has("collection")) facts.push(missing("emergency", "Emergency contacts", "Emergency contacts and collection form not returned"));
-  else facts.push(fact(all, "collection", "emergency", "Emergency contacts", ({ answers }) => ({
-    concern: false,
-    items: rowsOf(answers.contacts).map((row) => item(textOf(row.name), [
-      { label: "Relationship", text: textOf(row.relationship) },
-      ...phone("Mobile", row.mobile),
-      ...phone("Other phone", row.otherPhone),
-    ])),
-  })));
 
   if (has("health")) facts.push(fact(all, "health", "dietary", "Dietary requirements", freeText("dietary")));
 
@@ -227,35 +220,60 @@ export function safetyFacts(all: AdminSubmission[]): SafetyFact[] {
 }
 
 export interface Tick { submissionId: string; index: number }
-export interface Collector { name: string; relationship: string; mobile: string; seen: boolean; ticks: Tick[] }
-export interface CollectionList { people: Collector[]; password: string; from: SafetySource[] }
+export interface Person { name: string; relationship: string; mobile: string; otherPhone: string; namedBy: SafetySource[] }
+export interface Collector extends Person { seen: boolean; ticks: Tick[] }
+export interface Collection {
+  people: Collector[];
+  contacts: Person[];
+  passwords: { password: string; from: SafetySource[] }[];
+  from: SafetySource[];
+}
+
+const personKey = (name: string, mobile: string) => `${name}|${mobile}`.replace(/\s+/g, "").toLowerCase();
+
+/** Adds the signer to a person already listed under this name and number, or lists them. */
+function named<T extends Person>(people: Map<string, T>, source: SafetySource, person: T): T {
+  const key = personKey(person.name, person.mobile);
+  const known = people.get(key) ?? person;
+  people.set(key, known);
+  if (!known.namedBy.includes(source)) known.namedBy.push(source);
+  return known;
+}
 
 /**
- * Each signer's latest collection list and password. Signers share a list only when both are the same,
- * and then a person's ID counts as seen only when every one of those forms says so.
+ * Every signer's latest collection form as one. Each person appears once, and their ID counts as seen
+ * only when every form that lists them says so.
  */
-export function collectionLists(all: AdminSubmission[]): CollectionList[] {
-  const who = (person: { name: string; relationship: string; mobile: string }) =>
-    same([person.name, person.relationship, person.mobile].join("|"));
-  const lists = new Map<string, CollectionList>();
+export function collection(all: AdminSubmission[]): Collection {
+  const people = new Map<string, Collector>();
+  const contacts = new Map<string, Person>();
+  const passwords = new Map<string, SafetySource[]>();
+  const from: SafetySource[] = [];
   for (const submission of latestBySigner(all, "collection")) {
-    const people = collectorsOf(submission);
-    const password = textOf(submission.answers.password).trim();
-    const id = JSON.stringify([people.map(who).sort(), password]);
-    let list = lists.get(id);
-    if (!list) lists.set(id, list = { people: [], password, from: [] });
-    list.from.push(sourceOf(all, submission, "collectors"));
-    for (const { index, idSeen, ...person } of people) {
-      const tick = { submissionId: submission.id, index };
-      const known = list.people.find((other) => who(other) === who(person));
-      if (!known) list.people.push({ ...person, seen: idSeen, ticks: [tick] });
-      else {
-        known.seen &&= idSeen;
-        known.ticks.push(tick);
-      }
+    const source = sourceOf(all, submission, "collection");
+    from.push(source);
+    for (const { index, idSeen, ...person } of collectorsOf(submission)) {
+      const known = named(people, source, { ...person, otherPhone: "", namedBy: [], seen: true, ticks: [] });
+      known.seen &&= idSeen;
+      known.ticks.push({ submissionId: submission.id, index });
     }
+    for (const row of rowsOf(submission.answers.contacts)) {
+      const known = named(contacts, source, {
+        name: textOf(row.name), relationship: textOf(row.relationship), mobile: textOf(row.mobile), otherPhone: "", namedBy: [],
+      });
+      known.otherPhone ||= textOf(row.otherPhone);
+    }
+    const password = textOf(submission.answers.password).trim();
+    passwords.set(password, [...(passwords.get(password) ?? []), source]);
   }
-  return [...lists.values()];
+  return { people: [...people.values()], contacts: [...contacts.values()], passwords: [...passwords].map(([password, sources]) => ({ password, from: sources })), from };
+}
+
+/** Who named a person. Says nothing until there are two parents to tell apart. */
+export function namedTag(namedBy: SafetySource[], signers: number): string | null {
+  if (signers < 2) return null;
+  if (namedBy.length === signers) return signers === 2 ? "Named by both parents" : "Named by all parents";
+  return `Named by ${namedBy.map((source) => source.signedName).join(" and ")} only`;
 }
 
 export function childProfile(all: AdminSubmission[]) {

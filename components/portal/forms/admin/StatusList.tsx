@@ -2,16 +2,16 @@ import { CircleCheck, CircleDashed, PencilLine } from "lucide-react";
 import Link from "next/link";
 import { formKeys } from "@/lib/portal/forms/definition";
 import type { ChildStatus, FamilyStatus } from "@/lib/portal/forms/safety";
-import { card, shortTitles, ukDay } from "./format";
+import { card, muted, shortTitles, ukDay } from "./format";
 
 function Status({ entry }: { entry: ChildStatus["forms"][number] }) {
-  const [Icon, words, tone] = entry.submittedAt
-    ? [CircleCheck, <>Returned <span className="whitespace-nowrap">{ukDay(entry.submittedAt)}</span></>, ""]
+  const [Icon, words] = entry.submittedAt
+    ? [CircleCheck, <>Returned <span className="whitespace-nowrap">{ukDay(entry.submittedAt)}</span></>]
     : entry.hasDraft
-      ? [PencilLine, "Draft started", entry.form === "faith" ? "" : "font-medium"]
-      : [CircleDashed, "Not returned", entry.form === "faith" ? "" : "font-medium"];
+      ? [PencilLine, "Draft started"]
+      : [CircleDashed, "Not returned"];
   return (
-    <span className={`inline-flex items-start gap-1.5 text-sm ${tone}`}>
+    <span className="inline-flex items-start gap-1.5 text-sm">
       <Icon size={16} className="mt-1 shrink-0" aria-hidden="true" />
       <span>{words}</span>
     </span>
@@ -22,10 +22,16 @@ const ordered = (child: ChildStatus) => formKeys.flatMap((key) => child.forms.fi
 
 function ChildLink({ child }: { child: ChildStatus }) {
   return (
-    <Link href={`/admin/forms/${child.childId}`} prefetch={false} className="inline-flex min-h-11 items-center font-medium underline [overflow-wrap:anywhere]">
+    <Link href={`/admin/forms/${child.childId}`} prefetch={false} className="inline-flex min-h-11 items-center font-semibold underline">
       {child.childName}
     </Link>
   );
+}
+
+function Missing({ child }: { child: ChildStatus }) {
+  return child.complete
+    ? <p className={`text-sm font-normal ${muted}`}>All five returned</p>
+    : <p className="text-sm font-medium">Missing: {child.missing.map((key) => shortTitles[key]).join(", ")}</p>;
 }
 
 export function StatusList({ families }: { families: FamilyStatus[] }) {
@@ -40,19 +46,23 @@ export function StatusList({ families }: { families: FamilyStatus[] }) {
       <div className="mt-6 space-y-6 lg:hidden">
         {families.map((family) => (
           <section key={family.familyId} aria-label={family.familyName}>
-            <h2 className="!font-sans !text-base font-semibold">{family.familyName}</h2>
+            <h2 className={`!font-sans !text-sm font-normal ${muted}`}>{family.familyName}</h2>
             <ul className="mt-2 space-y-3">
               {family.children.map((child) => (
-                <li key={child.childId} className={card}>
+                <li key={child.childId} className={`${card} !p-4 break-words`}>
                   <ChildLink child={child} />
-                  <dl className="mt-2 divide-y divide-[#e3d7c3]">
-                    {ordered(child).map((entry) => (
-                      <div key={entry.form} className="flex flex-wrap justify-between gap-x-4 gap-y-1 py-2">
-                        <dt className="text-sm text-[#35594a]">{shortTitles[entry.form]}</dt>
-                        <dd><Status entry={entry} /></dd>
-                      </div>
-                    ))}
-                  </dl>
+                  <Missing child={child} />
+                  <details className="mt-1">
+                    <summary className="min-h-11 cursor-pointer py-3 text-sm">Each form<span className="sr-only"> for {child.childName}</span></summary>
+                    <dl className="divide-y divide-[#e3d7c3]">
+                      {ordered(child).map((entry) => (
+                        <div key={entry.form} className="flex flex-wrap justify-between gap-x-4 gap-y-1 py-2">
+                          <dt className="text-sm text-[#35594a]">{shortTitles[entry.form]}</dt>
+                          <dd><Status entry={entry} /></dd>
+                        </div>
+                      ))}
+                    </dl>
+                  </details>
                 </li>
               ))}
             </ul>
@@ -64,8 +74,8 @@ export function StatusList({ families }: { families: FamilyStatus[] }) {
           <caption className="sr-only">Forms returned for each child, grouped by family</caption>
           <thead>
             <tr className="border-b border-[#e3d7c3] bg-[#f6eee2]">
-              <th scope="col" className="px-3 py-3 text-sm font-semibold">Child</th>
-              {formKeys.map((key) => <th key={key} scope="col" className="px-3 py-3 align-bottom text-sm font-semibold">{shortTitles[key]}</th>)}
+              <th scope="col" className="w-56 min-w-56 px-3 py-3 text-sm font-normal">Child</th>
+              {formKeys.map((key) => <th key={key} scope="col" className="px-3 py-3 align-bottom text-sm font-normal">{shortTitles[key]}</th>)}
             </tr>
           </thead>
           {families.map((family) => (
@@ -75,7 +85,7 @@ export function StatusList({ families }: { families: FamilyStatus[] }) {
               </tr>
               {family.children.map((child) => (
                 <tr key={child.childId}>
-                  <th scope="row" className="px-3 py-2 text-left align-top text-sm"><ChildLink child={child} /></th>
+                  <th scope="row" className="px-3 py-2 text-left align-top text-sm"><ChildLink child={child} /><Missing child={child} /></th>
                   {ordered(child).map((entry) => <td key={entry.form} className="px-3 py-4 align-top"><Status entry={entry} /></td>)}
                 </tr>
               ))}

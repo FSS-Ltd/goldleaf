@@ -1,12 +1,14 @@
 "use client";
 
 import { useEffect } from "react";
-import { secondary } from "./format";
+import { secondary, ukDay } from "./format";
 
 export function PrintButton() {
   useEffect(() => {
     let opened: HTMLDetailsElement[] = [];
     const open = () => {
+      // The page may have been open since yesterday.
+      for (const element of document.querySelectorAll("[data-print-date]")) element.textContent = ukDay(new Date().toISOString());
       opened = [...document.querySelectorAll<HTMLDetailsElement>("details[data-current]:not([open])")];
       for (const element of opened) element.open = true;
     };

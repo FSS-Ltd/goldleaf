@@ -120,32 +120,27 @@ const reportedChanges: Record<string, string[]> = {
   collectors: ["Who may collect", "Collection password"],
 };
 
+function sourceOf(all: AdminSubmission[], submission: AdminSubmission, key: string): SafetySource {
+  const previous = previousBySigner(all, submission);
+  return {
+    signedName: submission.signedName ?? "Parent or carer",
+    at: submission.submittedAt,
+    version: submission.version,
+    removed: !submission.signerActive,
+    changed: previous ? changesFrom(previous, submission).filter((label) => reportedChanges[key]?.includes(label)) : [],
+  };
+}
+
 /** Signers who said the same thing share a group. Anything worrying sorts first. */
 function fact(all: AdminSubmission[], form: FormKey, key: string, title: string, read: (submission: AdminSubmission) => Reading): SafetyFact {
   const groups = new Map<string, SafetyGroup>();
   for (const submission of latestBySigner(all, form)) {
     const reading = read(submission);
-    const id = reading.items.map((entry) => same([entry.title, ...entry.details.filter((d) => d.label !== "Photo ID").map((d) => d.text)].join("|"))).sort().join("\n");
-    const previous = previousBySigner(all, submission);
-    const source: SafetySource = {
-      signedName: submission.signedName ?? "Parent or carer",
-      at: submission.submittedAt,
-      version: submission.version,
-      removed: !submission.signerActive,
-      changed: previous ? changesFrom(previous, submission).filter((label) => reportedChanges[key]?.includes(label)) : [],
-    };
+    const id = reading.items.map((entry) => same([entry.title, ...entry.details.map((d) => d.text)].join("|"))).sort().join("\n");
+    const source = sourceOf(all, submission, key);
     const group = groups.get(id);
-    if (!group) {
-      groups.set(id, { ...reading, from: [source] });
-      continue;
-    }
-    group.from.push(source);
-    // ID counts as seen only when every matching form says so.
-    for (const entry of group.items) {
-      const unseen = reading.items.find((other) => same(other.title) === same(entry.title))?.details.find((d) => d.label === "Photo ID" && d.text !== "Seen");
-      const mine = entry.details.find((d) => d.label === "Photo ID");
-      if (unseen && mine) mine.text = unseen.text;
-    }
+    if (group) group.from.push(source);
+    else groups.set(id, { ...reading, from: [source] });
   }
   const list = [...groups.values()].sort((a, b) => Number(b.concern) - Number(a.concern));
   return { key, title, missing: null, differs: list.length > 1, groups: list };
@@ -176,6 +171,13 @@ export function safetyFacts(all: AdminSubmission[]): SafetyFact[] {
   const has = (form: FormKey) => all.some((submission) => submission.form === form);
   const facts: SafetyFact[] = [];
 
+  if (!has("registration")) facts.push(missing("restrictions", "Contact restrictions", "Registration form not returned"));
+  else facts.push(fact(all, "registration", "restrictions", "Contact restrictions", ({ answers }) => {
+    if (answers.contactRestriction === false) return { concern: false, items: [item("No contact restrictions (answered No)")] };
+    if (answers.contactRestriction !== true) return { concern: true, items: [item("Contact question not answered")] };
+    return { concern: true, items: [item("Someone must not collect or have contact", [{ label: "Details", text: textOf(answers.contactDetails) || "Left blank" }])] };
+  }));
+
   if (!has("health")) facts.push(missing("health", "Allergies and medical needs", "Health form not returned"));
   else facts.push(fact(all, "health", "allergies", "Allergies", ({ answers }) => {
     if (answers.hasAllergies === false) return { concern: false, items: [item("No allergies (answered No)")] };
@@ -186,13 +188,6 @@ export function safetyFacts(all: AdminSubmission[]): SafetyFact[] {
     return answers.hasAllergies === true
       ? { concern: true, items: rows.length ? rows : [item("Has allergies, no details given")] }
       : { concern: true, items: [item("Allergy question not answered")] };
-  }));
-
-  if (!has("registration")) facts.push(missing("restrictions", "Contact restrictions", "Registration form not returned"));
-  else facts.push(fact(all, "registration", "restrictions", "Contact restrictions", ({ answers }) => {
-    if (answers.contactRestriction === false) return { concern: false, items: [item("No contact restrictions (answered No)")] };
-    if (answers.contactRestriction !== true) return { concern: true, items: [item("Contact question not answered")] };
-    return { concern: true, items: [item("Someone must not collect or have contact", [{ label: "Details", text: textOf(answers.contactDetails) || "Left blank" }])] };
   }));
 
   if (has("health")) {
@@ -209,29 +204,15 @@ export function safetyFacts(all: AdminSubmission[]): SafetyFact[] {
     if (consent.groups.some((group) => group.concern)) facts.push(consent);
   }
 
-  if (!has("collection")) facts.push(missing("collection", "Collection and emergency contacts", "Emergency contacts and collection form not returned"));
-  else {
-    const collectors = fact(all, "collection", "collectors", "Who may collect", (submission) => ({
-      concern: false,
-      items: collectorsOf(submission).map((person) => item(person.name, [
-        { label: "Relationship", text: person.relationship },
-        ...phone("Mobile", person.mobile),
-        { label: "Photo ID", text: person.idSeen ? "Seen" : "Not seen" },
-      ])),
-    }));
-    if (new Set(latestBySigner(all, "collection").map((submission) => textOf(submission.answers.password).trim())).size > 1) {
-      collectors.differs = true;
-      collectors.note = "Signers gave different collection passwords. Check each collection form below.";
-    }
-    facts.push(collectors, fact(all, "collection", "emergency", "Emergency contacts", ({ answers }) => ({
-      concern: false,
-      items: rowsOf(answers.contacts).map((row) => item(textOf(row.name), [
-        { label: "Relationship", text: textOf(row.relationship) },
-        ...phone("Mobile", row.mobile),
-        ...phone("Other phone", row.otherPhone),
-      ])),
-    })));
-  }
+  if (!has("collection")) facts.push(missing("emergency", "Emergency contacts", "Emergency contacts and collection form not returned"));
+  else facts.push(fact(all, "collection", "emergency", "Emergency contacts", ({ answers }) => ({
+    concern: false,
+    items: rowsOf(answers.contacts).map((row) => item(textOf(row.name), [
+      { label: "Relationship", text: textOf(row.relationship) },
+      ...phone("Mobile", row.mobile),
+      ...phone("Other phone", row.otherPhone),
+    ])),
+  })));
 
   if (has("health")) facts.push(fact(all, "health", "dietary", "Dietary requirements", freeText("dietary")));
 
@@ -243,6 +224,38 @@ export function safetyFacts(all: AdminSubmission[]): SafetyFact[] {
   }));
 
   return facts;
+}
+
+export interface Tick { submissionId: string; index: number }
+export interface Collector { name: string; relationship: string; mobile: string; seen: boolean; ticks: Tick[] }
+export interface CollectionList { people: Collector[]; password: string; from: SafetySource[] }
+
+/**
+ * Each signer's latest collection list and password. Signers share a list only when both are the same,
+ * and then a person's ID counts as seen only when every one of those forms says so.
+ */
+export function collectionLists(all: AdminSubmission[]): CollectionList[] {
+  const who = (person: { name: string; relationship: string; mobile: string }) =>
+    same([person.name, person.relationship, person.mobile].join("|"));
+  const lists = new Map<string, CollectionList>();
+  for (const submission of latestBySigner(all, "collection")) {
+    const people = collectorsOf(submission);
+    const password = textOf(submission.answers.password).trim();
+    const id = JSON.stringify([people.map(who).sort(), password]);
+    let list = lists.get(id);
+    if (!list) lists.set(id, list = { people: [], password, from: [] });
+    list.from.push(sourceOf(all, submission, "collectors"));
+    for (const { index, idSeen, ...person } of people) {
+      const tick = { submissionId: submission.id, index };
+      const known = list.people.find((other) => who(other) === who(person));
+      if (!known) list.people.push({ ...person, seen: idSeen, ticks: [tick] });
+      else {
+        known.seen &&= idSeen;
+        known.ticks.push(tick);
+      }
+    }
+  }
+  return [...lists.values()];
 }
 
 export function childProfile(all: AdminSubmission[]) {
@@ -266,6 +279,8 @@ export interface StatusRow {
 export interface ChildStatus {
   childId: string;
   childName: string;
+  /** Required forms not yet returned, in form order. */
+  missing: FormKey[];
   complete: boolean;
   forms: { form: FormKey; submittedAt: string | null; hasDraft: boolean }[];
 }
@@ -282,12 +297,15 @@ export function groupStatus(rows: StatusRow[]): FamilyStatus[] {
     }
     let child = children.get(row.child_id);
     if (!child) {
-      child = { childId: row.child_id, childName: row.child_name, complete: true, forms: [] };
+      child = { childId: row.child_id, childName: row.child_name, missing: [], complete: true, forms: [] };
       children.set(row.child_id, child);
       family.children.push(child);
     }
     child.forms.push({ form: row.form, submittedAt: row.submitted_at, hasDraft: row.has_draft });
-    if (row.form !== "faith" && !row.submitted_at) child.complete = false;
+  }
+  for (const child of children.values()) {
+    child.missing = formKeys.filter((key) => key !== "faith" && child.forms.some((entry) => entry.form === key && !entry.submittedAt));
+    child.complete = child.missing.length === 0;
   }
   const list = [...families.values()];
   for (const family of list) family.children.sort((a, b) => Number(a.complete) - Number(b.complete));

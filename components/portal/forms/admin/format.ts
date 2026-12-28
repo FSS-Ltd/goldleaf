@@ -19,4 +19,5 @@ export const shortTitles: Record<FormKey, string> = {
 export const card = "rounded-[14px] border border-[#e3d7c3] bg-white p-5 sm:p-6";
 export const primary = "min-h-12 rounded-lg bg-[#06451d] px-5 py-3 text-sm font-medium text-white disabled:opacity-50";
 export const secondary = "inline-flex min-h-12 items-center rounded-lg border border-[#06451d] bg-white px-5 py-3 text-sm font-medium text-[#06451d] disabled:opacity-50";
+export const muted = "text-[#35594a]";
 export const missingBox = "rounded-[14px] border-2 border-dashed border-[#8a7a5c] p-4";

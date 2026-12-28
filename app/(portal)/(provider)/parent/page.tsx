@@ -9,6 +9,9 @@ import {
   BillingCard,
   SessionCard,
 } from "@/components/portal/parent-home/OverviewCards";
+import { FormsCard } from "@/components/portal/forms/parent/FormsCard";
+import { getFormsGate } from "@/lib/portal/forms/gate";
+import { listParentForms } from "@/lib/portal/forms/parent";
 import { parentChildren } from "@/lib/portal/parent-children";
 import { listSessions } from "@/lib/portal/sessions";
 import { listParentLatestLearning } from "@/lib/portal/learning";
@@ -20,7 +23,7 @@ import { currentUkTime } from "@/lib/portal/uk-time";
 async function ParentHome() {
   const { identity, memberships, families } = await parentChildren();
   const children = families.flatMap((item) => item.children);
-  const [familySessions, childUpdates, invoices] = await Promise.all([
+  const [familySessions, childUpdates, invoices, forms] = await Promise.all([
     Promise.all(
       families.map((item) =>
         item.family ? listSessions(item.family.id) : Promise.resolve([]),
@@ -28,6 +31,11 @@ async function ParentHome() {
     ),
     listParentLatestLearning(),
     listParentInvoices(),
+    getFormsGate().then(async (gate) =>
+      gate
+        ? { open: gate.open, rows: await listParentForms().catch(() => []) }
+        : null,
+    ),
   ]);
   const { next, latest } = selectParentHomeData(
     familySessions.flat(),
@@ -64,6 +72,7 @@ async function ParentHome() {
       )}
       <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-6 [overflow-wrap:anywhere] lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <div className="min-w-0 space-y-6">
+          {forms && <FormsCard open={forms.open} rows={forms.rows} />}
           <SessionCard
             session={next}
             child={children.find((child) => child.id === next?.child_id)}

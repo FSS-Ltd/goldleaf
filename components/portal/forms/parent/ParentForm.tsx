@@ -1,0 +1,398 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useId, useRef, useState, type FocusEvent, type FormEvent } from "react";
+import type { Answers } from "../../../../lib/portal/forms/answers";
+import { signatureConfirmation, type FormDefinition } from "../../../../lib/portal/forms/definition";
+import { AnswerSections, Notes } from "./Answers";
+import { control, ErrorText, RowsInput, secondary, SimpleInput } from "./Field";
+import {
+  canChange, errorSummary, errorTarget, failureMessages, formatDate, initialValues, visibleFields,
+  type SaveResult, type SignInput, type SignResult,
+} from "./logic";
+
+export type ParentFormProps = {
+  form: FormDefinition;
+  childName: string;
+  draftAnswers: Answers | null;
+  draftRevision: string;
+  submittedAnswers: Answers | null;
+  submittedAt: string | null;
+  familySubmittedAt: string | null;
+  open: boolean;
+  privacyUrl: string | null;
+  termsUrl: string | null;
+  save: (answers: Answers, expectedRevision: string) => Promise<SaveResult>;
+  sign: (input: SignInput) => Promise<SignResult>;
+};
+
+const primary =
+  "inline-flex min-h-12 flex-1 items-center justify-center rounded-lg bg-[#06451d] px-5 py-3 text-base font-medium text-white disabled:opacity-60";
+const allForms = <Link href="/parent/forms" prefetch={false} className="inline-flex min-h-12 items-center text-base underline underline-offset-4">All forms</Link>;
+
+function Header({ form, childName }: { form: FormDefinition; childName: string }) {
+  return (
+    <header className="rounded-[14px] border-b-4 border-[#c9971c] bg-[#06451d] p-5 text-white">
+      <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#ecd081]">Form {form.number} of 6</p>
+      <h1 className="mt-1 !text-[clamp(2rem,4vw,2.6rem)]">{form.title}</h1>
+      <p className="mt-1 text-base [overflow-wrap:anywhere]">For {childName}</p>
+    </header>
+  );
+}
+
+export function ParentForm(props: ParentFormProps) {
+  const { form, childName, submittedAt, open } = props;
+  // Decided once. A refresh from elsewhere must not swap away a form being typed into.
+  const [editing, setEditing] = useState(submittedAt === null && open);
+  const [justSent, setJustSent] = useState(false);
+  const [changing, setChanging] = useState(false);
+  const changeable = canChange(form.key, open, submittedAt !== null);
+
+  if (editing) {
+    return <Editor {...props} focusHeading={changing} onSent={() => { setEditing(false); setJustSent(true); window.scrollTo(0, 0); }} />;
+  }
+
+  const sent = form.signature ? "Signed" : "Sent";
+  return (
+    <div className="mx-auto max-w-[42rem] space-y-5">
+      {allForms}
+      <Header form={form} childName={childName} />
+      {justSent ? (
+        <p role="status" tabIndex={-1} ref={(node) => node?.focus()} className="rounded-[14px] bg-[#e5eadc] p-5 text-base font-medium">
+          {sent} and sent to Goldleaf. Thank you.
+        </p>
+      ) : submittedAt ? (
+        <p className="rounded-[14px] bg-[#e5eadc] p-5 text-base font-medium">{sent} on {formatDate(submittedAt)}.</p>
+      ) : props.familySubmittedAt ? (
+        <p className="text-base">Returned by another parent on {formatDate(props.familySubmittedAt)}.</p>
+      ) : null}
+      {!open && !submittedAt && !justSent && <p className="text-base">Forms are closed at the moment, so there is nothing to fill in here.</p>}
+      {submittedAt && props.submittedAnswers && (
+        <>
+          <AnswerSections form={form} values={props.submittedAnswers} />
+          <Notes form={form} />
+          {changeable && (
+            <button type="button" className={secondary} onClick={() => { setEditing(true); setChanging(true); setJustSent(false); window.scrollTo(0, 0); }}>
+              {open && props.draftAnswers ? "Continue your change" : "Make a change"}
+            </button>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+type SaveState = { status: "idle" | "saving" | "saved" } | { status: "error"; reason: string; message: string };
+
+function Editor({
+  form, childName, draftAnswers, draftRevision, submittedAnswers, submittedAt, familySubmittedAt,
+  open, privacyUrl, termsUrl, save, sign, onSent, focusHeading,
+}: ParentFormProps & { onSent: () => void; focusHeading: boolean }) {
+  const uid = useId();
+  // While closed there are no drafts to save, so a permitted change starts from what was signed.
+  const [start] = useState(() => initialValues(form, (open ? draftAnswers : null) ?? submittedAnswers, childName));
+  const [values, setValues] = useState(start);
+  const [savedJson, setSavedJson] = useState(() => JSON.stringify(start));
+  const [step, setStep] = useState(0);
+  const [focus, setFocus] = useState<{ path: string } | null>(focusHeading ? { path: "heading" } : null);
+  const [saveState, setSaveState] = useState<SaveState>({ status: "idle" });
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [signError, setSignError] = useState("");
+  const [sending, setSending] = useState(false);
+  const [signedName, setSignedName] = useState("");
+  const [confirmed, setConfirmed] = useState(false);
+  const [parentalConfirmed, setParentalConfirmed] = useState(false);
+
+  const latest = useRef(start);
+  const saved = useRef(savedJson);
+  const revision = useRef(draftRevision);
+  const queue = useRef(Promise.resolve());
+  const finished = useRef(false);
+  const attempt = useRef<{ content: string; id: string } | null>(null);
+  const bar = useRef<HTMLDivElement>(null);
+
+  const last = form.sections.length;
+  const dirty = JSON.stringify(values) !== savedJson;
+  const parental = signatureConfirmation(form);
+
+  // Saves run one at a time, so each sends the revision the one before returned.
+  function persist() {
+    queue.current = queue.current.then(async () => {
+      if (!open || finished.current) return;
+      const json = JSON.stringify(latest.current);
+      if (json === saved.current) return;
+      setSaveState({ status: "saving" });
+      let result: SaveResult;
+      try {
+        result = await save(latest.current, revision.current);
+      } catch {
+        result = { ok: false, reason: "failed", message: failureMessages.failed };
+      }
+      if (result.ok) {
+        revision.current = result.revision;
+        saved.current = json;
+        setSavedJson(json);
+        setSaveState({ status: "saved" });
+      } else {
+        // Never write over a newer draft.
+        if (result.reason === "stale") finished.current = true;
+        setSaveState({ status: "error", reason: result.reason, message: result.message });
+      }
+    });
+    return queue.current;
+  }
+
+  const persistRef = useRef(persist);
+  useEffect(() => {
+    persistRef.current = persist;
+  });
+
+  useEffect(() => {
+    const onHidden = () => {
+      if (document.visibilityState === "hidden") void persistRef.current();
+    };
+    const onPop = (event: PopStateEvent) => {
+      const state: unknown = event.state;
+      const next = typeof state === "object" && state && "formStep" in state ? Number(state.formStep) : 0;
+      setStep(Math.min(Math.max(next, 0), last));
+      setFocus({ path: "heading" });
+      void persistRef.current();
+    };
+    document.addEventListener("visibilitychange", onHidden);
+    window.addEventListener("popstate", onPop);
+    return () => {
+      document.removeEventListener("visibilitychange", onHidden);
+      window.removeEventListener("popstate", onPop);
+      // Leaving by a portal link does not fire beforeunload, so save on the way out.
+      void persistRef.current();
+    };
+  }, [last]);
+
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
+
+  useEffect(() => {
+    if (focus) document.getElementById(`${uid}-${focus.path}`)?.focus();
+  }, [focus, uid]);
+
+  function change(id: string, value: Answers[string], changedPath = id) {
+    latest.current = { ...latest.current, [id]: value };
+    setValues(latest.current);
+    // Adding or removing a row moves the numbering, so its old messages no longer point anywhere.
+    setErrors((current) => Object.fromEntries(Object.entries(current).filter(([key]) =>
+      changedPath === id ? key !== id && !key.startsWith(`${id}.`) : key !== changedPath && key !== id)));
+  }
+
+  function go(next: number, path = "heading") {
+    if (next !== step) {
+      window.history.pushState({ formStep: next }, "");
+      setStep(next);
+      void persist();
+    }
+    setFocus({ path });
+  }
+
+  function back() {
+    const state: unknown = window.history.state;
+    if (typeof state === "object" && state && "formStep" in state && Number(state.formStep) > 0) window.history.back();
+    else go(step - 1);
+  }
+
+  // The browser counts a field behind the sticky bar as visible, so keyboard focus would stay hidden there.
+  function reveal({ target }: FocusEvent) {
+    const top = bar.current?.getBoundingClientRect().top;
+    if (top === undefined || bar.current?.contains(target) || !target.matches(":focus-visible")) return;
+    if (target.getBoundingClientRect().bottom > top) target.scrollIntoView({ block: "center" });
+  }
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (step < last) return go(step + 1);
+    if (sending) return;
+    setSending(true);
+    setSignError("");
+    // A retry must not save first: the first attempt may already have removed the draft.
+    await (attempt.current ? queue.current : persist());
+    const content = JSON.stringify([latest.current, signedName.trim()]);
+    if (attempt.current?.content !== content) attempt.current = { content, id: crypto.randomUUID() };
+    let result: SignResult;
+    try {
+      result = await sign({ answers: latest.current, expectedRevision: revision.current, requestId: attempt.current.id, signedName, confirmed, parentalConfirmed, privacyUrl, termsUrl });
+    } catch {
+      result = { ok: false, reason: "failed", message: failureMessages.failed };
+    }
+    setSending(false);
+    if (result.ok) {
+      finished.current = true;
+      onSent();
+      return;
+    }
+    setErrors(result.errors ?? {});
+    setSignError(result.message);
+    setFocus({ path: "problems" });
+  }
+
+  const clearError = (key: string) =>
+    setErrors((current) => Object.fromEntries(Object.entries(current).filter(([entry]) => entry !== key)));
+
+  const section = step < last ? form.sections[step] : null;
+  const problems = Object.entries(errors);
+  const action = form.signature ? "Sign and send" : "Send";
+
+  return (
+    <form noValidate onSubmit={submit} onFocus={reveal} className="mx-auto max-w-[42rem] space-y-5">
+      {allForms}
+      <Header form={form} childName={childName} />
+      {!open && (
+        <p className="rounded-[14px] border border-[#e3d7c3] bg-[#f6eee2] p-4 text-base">
+          Forms are closed, but you can change this choice. The change is not saved until you sign and send it.
+        </p>
+      )}
+      {submittedAt === null && familySubmittedAt && (
+        <p className="rounded-[14px] border border-[#e3d7c3] bg-[#f6eee2] p-4 text-base">
+          Returned by another parent on {formatDate(familySubmittedAt)}. Their answers stay private. You can fill in your own.
+        </p>
+      )}
+      <div>
+        <p className="text-sm font-medium">Step {step + 1} of {last + 1}</p>
+        <div aria-hidden="true" className="mt-2 h-1 rounded-full bg-[#e3d7c3]">
+          <div className="h-1 rounded-full bg-[#c9971c]" style={{ width: `${((step + 1) / (last + 1)) * 100}%` }} />
+        </div>
+      </div>
+      {step === 0 && form.intro && <p className="text-base">{form.intro}</p>}
+      <h2 id={`${uid}-heading`} tabIndex={-1} className="scroll-mt-24 !text-2xl">{section?.title ?? "Check and sign"}</h2>
+      {section ? (
+        <div key={section.id} className="space-y-5">
+          {section.intro && <p className="text-base">{section.intro}</p>}
+          {visibleFields(form, step, values).map((field) =>
+            field.kind === "rows" ? (
+              <RowsInput
+                key={field.id}
+                field={field}
+                value={values[field.id] as Parameters<typeof RowsInput>[0]["value"]}
+                uid={uid}
+                errors={errors}
+                sectionTitle={section.title}
+                onChange={(rows, path) => change(field.id, rows, path)}
+              />
+            ) : (
+              <SimpleInput
+                key={field.id}
+                field={field}
+                path={field.id}
+                value={values[field.id] as Parameters<typeof SimpleInput>[0]["value"]}
+                uid={uid}
+                errors={errors}
+                compact={form.key === "photos"}
+                markOptional={form.key !== "about"}
+                onChange={(value) => change(field.id, value)}
+              />
+            ))}
+        </div>
+      ) : (
+        <>
+          {(signError || problems.length > 0) && (
+            <div id={`${uid}-problems`} role="alert" tabIndex={-1} className="scroll-mt-24 rounded-[14px] border-2 border-[#a1231b] bg-white p-5 text-base">
+              <p className="font-semibold text-[#a1231b]">{signError || "Check the answers listed below."}</p>
+              {problems.length > 0 && (
+                <ul className="mt-2">
+                  {problems.map(([key, message]) => (
+                    <li key={key}>
+                      <a
+                        href={`#${uid}-${key}`}
+                        className="inline-block min-h-11 py-2 underline underline-offset-4"
+                        onClick={(event) => {
+                          event.preventDefault();
+                          const target = errorTarget(form, key);
+                          go(target.step, target.path);
+                        }}
+                      >
+                        {errorSummary(form, key, message)}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+          <p className="text-base">Read through your answers before you send them.</p>
+          <AnswerSections form={form} values={values} onChange={go} />
+          <Notes form={form} />
+          {(privacyUrl || termsUrl) && (
+            <p className="flex flex-wrap gap-x-5 text-base">
+              {privacyUrl && <a href={privacyUrl} target="_blank" rel="noreferrer" className="inline-flex min-h-12 items-center underline underline-offset-4">Privacy notice (opens in a new tab)</a>}
+              {termsUrl && <a href={termsUrl} target="_blank" rel="noreferrer" className="inline-flex min-h-12 items-center underline underline-offset-4">Terms and conditions (opens in a new tab)</a>}
+            </p>
+          )}
+          {form.signature && (
+            <div className="space-y-4 rounded-[14px] border border-[#e3d7c3] bg-[#f6eee2] p-5">
+              <div>
+                <label htmlFor={`${uid}-signedName`} className="mb-1 block text-base font-medium">Your full name</label>
+                <p id={`${uid}-signedName-hint`} className="mb-2 text-sm">Typing your name signs this form.</p>
+                <input
+                  id={`${uid}-signedName`}
+                  className={control}
+                  value={signedName}
+                  maxLength={120}
+                  autoComplete="name"
+                  aria-invalid={errors.signedName ? true : undefined}
+                  aria-describedby={`${uid}-signedName-hint${errors.signedName ? ` ${uid}-signedName-error` : ""}`}
+                  onChange={(event) => { setSignedName(event.target.value); clearError("signedName"); }}
+                />
+                <ErrorText id={`${uid}-signedName-error`} message={errors.signedName} />
+              </div>
+              <div className="flex items-end justify-between gap-3 border-b-2 border-[#06451d] pb-1">
+                <p className="min-h-10 min-w-0 font-display text-xl sm:text-2xl [overflow-wrap:anywhere]">{signedName.trim()}</p>
+                <p className="shrink-0 text-xs sm:text-sm">{formatDate(new Date())}</p>
+              </div>
+              <SimpleInput
+                field={{ id: "confirmed", kind: "tick", label: form.declaration ? "I have checked my answers and I agree to the declaration." : "I have checked my answers and they are correct." }}
+                path="confirmed"
+                value={confirmed}
+                uid={uid}
+                errors={errors}
+                onChange={(value) => { setConfirmed(value === true); clearError("confirmed"); }}
+              />
+              {parental && (
+                <SimpleInput
+                  field={{ id: "parentalConfirmed", kind: "tick", label: parental }}
+                  path="parentalConfirmed"
+                  value={parentalConfirmed}
+                  uid={uid}
+                  errors={errors}
+                  onChange={(value) => { setParentalConfirmed(value === true); clearError("parentalConfirmed"); }}
+                />
+              )}
+            </div>
+          )}
+        </>
+      )}
+      <div ref={bar} className="sticky bottom-[calc(4.1rem+env(safe-area-inset-bottom))] z-10 -mx-5 border-t border-[#e3d7c3] bg-[#fef8f3] px-5 py-3 md:bottom-0 md:mx-0 md:px-0 md:pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+        {saveState.status === "error" && (
+          <div role="alert" className="mb-2 text-sm font-medium text-[#a1231b]">
+            <p>{saveState.message}</p>
+            {saveState.reason === "stale" || saveState.reason === "version" ? (
+              <button type="button" className="min-h-11 underline underline-offset-4" onClick={() => window.location.reload()}>Reload</button>
+            ) : (
+              <button type="button" className="min-h-11 underline underline-offset-4" onClick={() => void persist()}>Try again</button>
+            )}
+          </div>
+        )}
+        <p role="status" className="text-sm text-[#35594a]">
+          {saveState.status === "saving" ? "Saving…" : saveState.status === "saved" && !dirty ? "Draft saved" : ""}
+        </p>
+        <div className="flex gap-3">
+          {step > 0 && <button type="button" className={secondary} onClick={back}>Back</button>}
+          {/* Distinct keys stop a click on Continue from turning into a click on send. */}
+          {section
+            ? <button key="continue" type="submit" className={primary}>Continue</button>
+            : <button key="send" type="submit" className={primary} disabled={sending}>{sending ? "Sending…" : action}</button>}
+        </div>
+      </div>
+    </form>
+  );
+}

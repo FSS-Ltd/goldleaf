@@ -12,6 +12,7 @@ import {
   BookOpen,
   Baby,
   MessageSquare,
+  ClipboardList,
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { PortalSessionGuard } from "./PortalSessionGuard";
@@ -29,7 +30,8 @@ type Section =
   | "children"
   | "sessions"
   | "learning"
-  | "messages";
+  | "messages"
+  | "forms";
 export async function PortalShell({
   role,
   userId,
@@ -74,6 +76,12 @@ export async function PortalShell({
             label: "Team",
             section: "staff" as const,
             icon: UserRound,
+          },
+          {
+            href: "/admin/forms",
+            label: "Forms",
+            section: "forms" as const,
+            icon: ClipboardList,
           },
           {
             href: "/admin/messages",
@@ -121,6 +129,12 @@ export async function PortalShell({
               label: "Learning",
               section: "learning" as const,
               icon: BookOpen,
+            },
+            {
+              href: "/parent/forms",
+              label: "Forms",
+              section: "forms" as const,
+              icon: ClipboardList,
             },
             {
               href: "/parent/messages",
@@ -225,7 +239,8 @@ export async function PortalShell({
       >
         <div className="flex gap-1">
           {links
-            .filter((link) => link.section !== "settings" && (!admin || (link.section !== "staff" && link.section !== "invoices")))
+            // Forms stays off the phone tabs: parents use the home card, admins use More.
+            .filter((link) => link.section !== "settings" && link.section !== "forms" && (!admin || (link.section !== "staff" && link.section !== "invoices")))
             .map((link) => (
               <Link
                 key={link.href}

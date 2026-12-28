@@ -54,10 +54,10 @@ Drafts validate loosely (types and lengths). Submission validates strictly (requ
 ### Data model, migration `0024_family_forms.sql`
 
 - `portal.form_settings`: one row. `open`, `privacy_url`, `terms_url`, `updated_at`, `updated_by`. A check requires both links when open.
-- `portal.form_drafts`: key `(child_id, form, membership_id)`. `family_id`, `membership_generation`, `answers`, `revision`, `updated_at`. Deleted when that parent submits.
-- `portal.form_submissions`: `id`, `child_id`, `family_id`, `form`, `version` (unique per child and form), `membership_id`, `membership_generation`, `child_name`, `definition`, `answers`, `signed_name` (null for All About Me only), `request_id`, `submitted_at`. A trigger refuses UPDATE and DELETE.
+- `portal.form_drafts`: key `(child_id, form, membership_id)`. `family_id`, `membership_generation`, `answers`, `revision`, `updated_at`. Deleted when that parent submits or loses access.
+- `portal.form_submissions`: `id`, `child_id`, `family_id`, `form`, `version` (unique per child and form), `membership_id`, `membership_generation`, `child_name`, `definition`, `answers`, `privacy_url` and `terms_url` in force at signing, `signed_name` (null for All About Me only), `request_id`, `submitted_at`. A trigger refuses UPDATE and DELETE.
 - `portal.form_id_checks`: key `(submission_id, collector_index)`. `seen_by`, `seen_at`.
-- `portal.form_access_log`: `membership_id`, `child_id`, `action`, `at`. Written on every admin read of a child's answers and on every settings or ID change. No answers are logged.
+- `portal.form_access_log`: `membership_id`, `child_id`, `action`, `at`, plus the submission and collector for ID ticks and the two links for opening or closing. Written on every admin read of a child's answers and on every settings or ID change. No answers are logged.
 
 Form keys: `registration`, `collection`, `health`, `about`, `photos`, `faith`. Answers and definitions are JSON objects capped at 64KB each.
 
@@ -96,12 +96,14 @@ All follow the existing pattern: `SECURITY DEFINER`, pinned `search_path`, subje
 
 Health and faith answers are special category data. Answers never appear in URLs, logs, events, email or analytics. Admin reads are logged. The runtime role gets no table access.
 
+Known limit: once forms are closed, only the parent who signed a photo or Faith Moment choice can change it online. Anyone else withdraws in writing, or admin reopens the forms.
+
 Open for the client before opening the forms: approve the portal privacy notice (purpose, lawful basis, Article 9 condition, retention), publish terms and conditions, decide retention. Erasure of a signed form is a database-owner operation until retention is approved.
 
 ## Rollout
 
 1. Merge the schema and its tests. This does not change any database.
-2. With explicit approval: take a Neon snapshot, apply 0021 (missing from production, already required by member removal), then 0024, then the grants. Development first.
+2. With explicit approval: take a Neon snapshot, apply 0024, then the grants. Development first. (0021, which it needs, was applied to production on 28 December 2026.)
 3. Merge the parent and admin screens. They stay closed.
 4. Admin opens the forms after the notice and terms are published.
 

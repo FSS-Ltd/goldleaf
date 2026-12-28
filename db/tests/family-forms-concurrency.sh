@@ -56,6 +56,14 @@ overlap "$(submit a registration 73000000-0000-4000-8000-000000000003)" "$(submi
 [ "$(head -1 "$tmp_dir/first")" = "$(head -1 "$tmp_dir/second")" ]
 [ "$(signed_by a registration)" = 1 ]
 
+# A late save cannot bring back a draft that has just been signed.
+draft() { printf "SELECT portal.save_form_draft('forms-race-%s','$child','%s','{}',%s);" "$1" "$2" "$3"; }
+psql_test -c "$(draft a collection 0)" >/dev/null
+overlap "$(submit a collection 73000000-0000-4000-8000-000000000009 | sed "s/'Parent',0/'Parent',1/")" "$(draft a collection 1)"
+[ "$second_status" != 0 ]
+grep -q 'draft changed' "$tmp_dir/second"
+[ "$(psql_test -c "SELECT count(*) FROM portal.form_drafts WHERE child_id='$child' AND form='collection'")" = 0 ]
+
 # Removal first: the waiting submission is refused.
 overlap "$(remove b)" "$(submit b about 73000000-0000-4000-8000-000000000004 | sed "s/'Parent'/NULL/")"
 [ "$second_status" != 0 ]
@@ -70,6 +78,12 @@ grep -qx t "$tmp_dir/second"
 if psql_test -c "$(submit a faith 73000000-0000-4000-8000-000000000006)" >"$tmp_dir/second" 2>&1; then echo 'Removed parent submitted' >&2; exit 1; fi
 grep -q 'not authorised' "$tmp_dir/second"
 [ "$(psql_test -c "SELECT count(*) FROM portal.form_submissions s JOIN portal.memberships m ON m.id=s.membership_id WHERE s.submitted_at > m.revoked_at")" = 0 ]
+
+# Closing the forms waits for a save in flight.
+psql_test -c "INSERT INTO portal.memberships(subject,role,family_id) VALUES ('forms-race-d','parent','$family')"
+overlap "$(draft d health 0)" "SELECT portal.set_forms_gate('forms-race-admin',false,NULL,NULL);"
+[ "$second_status" = 0 ]
+psql_test -c "SELECT portal.set_forms_gate('forms-race-admin',true,'https://example.test/privacy','https://example.test/terms')" >/dev/null
 
 # Closing the forms waits for a submission in flight, then refuses the next one.
 psql_test -c "INSERT INTO portal.memberships(subject,role,family_id) VALUES ('forms-race-c','parent','$family')"

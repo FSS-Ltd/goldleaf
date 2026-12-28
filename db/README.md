@@ -356,7 +356,7 @@ Verify that the runtime has this grant, PUBLIC does not, and direct invoice-tabl
 
 ## Family forms
 
-`0024_family_forms.sql` adds the form gate (closed by default), per-parent drafts, immutable signed submissions, collector ID ticks and an admin access log, with nine server functions. It requires `0021_checked_membership_revocation.sql`, which is now in development and production. `0022` is in production and `0023` is not; 0024 does not depend on either. 0024 has not been applied to development or production and needs separate approval. After applying it as the owner, grant only:
+`0024_family_forms.sql` adds the form gate (closed by default), per-parent drafts, immutable signed submissions, collector ID ticks and an admin access log, with nine server functions. It requires `0021_checked_membership_revocation.sql`, which is now in development and production. `0022` is in production and `0023` is not; 0024 does not depend on either. 0024 has not been applied to development or production and needs separate approval. It stops with an error if 0021 is missing, and gives up after three seconds if it cannot get its locks: retry at a quiet moment. After applying it as the owner, grant only:
 
 ```sql
 GRANT EXECUTE ON FUNCTION portal.forms_gate(text),
@@ -371,8 +371,8 @@ GRANT EXECUTE ON FUNCTION portal.forms_gate(text),
 TO goldleaf_portal_runtime;
 ```
 
-After granting, check with `has_function_privilege` that the runtime can execute these nine and cannot execute `portal.require_form_parent`, `portal.form_keys` or `portal.refuse_form_change`, and that PUBLIC can execute none of the twelve. Check with `has_table_privilege` that the runtime has no access to any `portal.form_*` table. Confirm `portal.form_settings.open` is false.
+After granting, check with `has_function_privilege` that the runtime can execute these nine and cannot execute `portal.require_form_parent`, `portal.form_keys`, `portal.refuse_form_change` or `portal.discard_form_drafts`, and that PUBLIC can execute none of the thirteen. Check with `has_table_privilege` that the runtime has no access to any `portal.form_*` table. Confirm `portal.form_settings.open` is false.
 
-To roll back, close the forms with `portal.set_forms_gate` or redeploy the previous application. Never drop the tables: they hold signed records. Closed forms refuse drafts and submissions, except that a parent who has signed the photo or Faith Moment form for a child can still change it. Until retention is approved, erasing a signed form is a database-owner operation: the owner must disable the immutability trigger inside a transaction, remove any ID ticks and the submission, then re-enable the trigger, and record why.
+To roll back, close the forms with `portal.set_forms_gate` or redeploy the previous application. Never drop the tables: they hold signed records. Closed forms refuse drafts and submissions, except that a parent who has signed the photo or Faith Moment form for a child can still change it. Removing a parent deletes their unsigned drafts and keeps what they signed. Each signature stores the privacy notice and terms links in force at the time, and the access log records who opened or closed the forms and with which links. Until retention is approved, erasing a signed form is a database-owner operation: the owner must disable the immutability trigger inside a transaction, remove any ID ticks, clear the access log's reference to it, remove the submission, then re-enable the trigger, and record why.
 
 Run `db/tests/family-forms.sql` and `db/tests/family-forms-concurrency.sh` only on a disposable database. The concurrency script leaves synthetic rows behind.

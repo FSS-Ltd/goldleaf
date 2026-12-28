@@ -29,7 +29,7 @@ INSERT INTO portal.memberships(subject,role,family_id) VALUES
 INSERT INTO portal.staff_family_assignments(staff_id,family_id) SELECT id,'61000000-0000-4000-8000-000000000001' FROM portal.memberships WHERE subject='forms-staff';
 SELECT portal.revoke_membership('forms-admin',(SELECT id FROM portal.memberships WHERE subject='forms-gone'));
 
-SELECT pg_temp.ok(NOT EXISTS(SELECT 1 FROM unnest(ARRAY['portal.forms_gate(text)','portal.set_forms_gate(text,boolean,text,text)','portal.list_parent_forms(text)','portal.read_parent_form(text,uuid,text)','portal.save_form_draft(text,uuid,text,jsonb,bigint)','portal.submit_form(text,uuid,text,jsonb,jsonb,text,bigint,uuid)','portal.list_admin_forms(text)','portal.read_admin_child_forms(text,uuid)','portal.set_collector_id_seen(text,uuid,integer,boolean)','portal.require_form_parent(text,uuid)','portal.form_keys()','portal.refuse_form_change()']) f WHERE has_function_privilege('public',f,'EXECUTE')),'PUBLIC execute');
+SELECT pg_temp.ok(NOT EXISTS(SELECT 1 FROM unnest(ARRAY['portal.forms_gate(text)','portal.set_forms_gate(text,boolean,text,text)','portal.list_parent_forms(text)','portal.read_parent_form(text,uuid,text)','portal.save_form_draft(text,uuid,text,jsonb,bigint)','portal.submit_form(text,uuid,text,jsonb,jsonb,text,bigint,uuid)','portal.list_admin_forms(text)','portal.read_admin_child_forms(text,uuid)','portal.set_collector_id_seen(text,uuid,integer,boolean)','portal.require_form_parent(text,uuid)','portal.form_keys()','portal.refuse_form_change()','portal.discard_form_drafts()']) f WHERE has_function_privilege('public',f,'EXECUTE')),'PUBLIC execute');
 SELECT pg_temp.ok(NOT has_function_privilege('forms_runtime_test','portal.require_form_parent(text,uuid)','EXECUTE') AND NOT has_function_privilege('forms_runtime_test','portal.form_keys()','EXECUTE'),'internal helper granted');
 SELECT pg_temp.ok(NOT EXISTS(SELECT 1 FROM unnest(ARRAY['form_settings','form_drafts','form_submissions','form_id_checks','form_access_log']) t, unnest(ARRAY['SELECT','INSERT','UPDATE','DELETE','TRUNCATE']) p WHERE has_table_privilege('forms_runtime_test','portal.'||t,p)),'table privilege');
 
@@ -170,21 +170,28 @@ SELECT pg_temp.ok((SELECT count(*)=8
   AND bool_and(CASE WHEN submission_id=:'collection_id' THEN id_seen_indexes=ARRAY[1] ELSE id_seen_indexes='{}' END)
   AND bool_and(submission_id<>:'first_id' OR (signed_name='A Parent' AND version=1 AND membership_id IS NOT NULL))
   FROM portal.read_admin_child_forms('forms-admin','62000000-0000-4000-8000-000000000001')),'admin detail');
-SELECT pg_temp.ok((SELECT (array_agg(answers ORDER BY n))[1]='{"web":"no"}' FROM portal.read_admin_child_forms('forms-admin','62000000-0000-4000-8000-000000000001') WITH ORDINALITY r(submission_id,form,version,membership_id,signer_active,child_name,definition,answers,signed_name,submitted_at,id_seen_indexes,n)),'newest first');
+SELECT pg_temp.ok((SELECT (array_agg(answers ORDER BY n))[1]='{"web":"no"}' FROM portal.read_admin_child_forms('forms-admin','62000000-0000-4000-8000-000000000001') WITH ORDINALITY r(submission_id,form,version,membership_id,signer_active,child_name,definition,answers,signed_name,submitted_at,id_seen_indexes,privacy_url,terms_url,n)),'newest first');
+
+SELECT portal.set_forms_gate('forms-admin',true,'https://example.test/privacy-2','https://example.test/terms-2');
+SELECT pg_temp.submit('forms-b','62000000-0000-4000-8000-000000000001','photos','{}','B Parent',0,'63000000-0000-4000-8000-000000000013') AS later_id \gset
+SELECT pg_temp.ok((SELECT bool_and(CASE WHEN submission_id=:'later_id' THEN privacy_url='https://example.test/privacy-2' AND terms_url='https://example.test/terms-2'
+  ELSE privacy_url='https://example.test/privacy' AND terms_url='https://example.test/terms' END) FROM portal.read_admin_child_forms('forms-admin','62000000-0000-4000-8000-000000000001')),'links in force kept with each signature');
 
 RESET ROLE;
 -- One row per successful admin read, ID change and settings change; refusals leave none.
-SELECT pg_temp.ok((SELECT count(*) FILTER (WHERE action='read_child_forms' AND child_id='62000000-0000-4000-8000-000000000001')=3
+SELECT pg_temp.ok((SELECT count(*) FILTER (WHERE action='read_child_forms' AND child_id='62000000-0000-4000-8000-000000000001')=4
   AND count(*) FILTER (WHERE action='read_child_forms' AND child_id='62000000-0000-4000-8000-000000000003')=1
-  AND count(*) FILTER (WHERE action='set_gate' AND child_id IS NULL)=4
-  AND count(*) FILTER (WHERE action='id_seen')=3 AND count(*) FILTER (WHERE action='id_unseen')=1
-  AND count(*)=12 FROM portal.form_access_log),'access log');
+  AND count(*) FILTER (WHERE action='forms_opened' AND child_id IS NULL AND privacy_url='https://example.test/privacy' AND terms_url='https://example.test/terms')=2
+  AND count(*) FILTER (WHERE action='forms_closed' AND child_id IS NULL)=2
+  AND count(*) FILTER (WHERE action='id_seen' AND submission_id=:'collection_id' AND collector_index IS NOT NULL)=3 AND count(*) FILTER (WHERE action='id_unseen' AND submission_id=:'collection_id' AND collector_index=0)=1
+  AND count(*) FILTER (WHERE action='forms_opened' AND privacy_url='https://example.test/privacy-2')=1
+  AND count(*)=14 FROM portal.form_access_log),'access log');
 SELECT pg_temp.expect('55000',q) FROM unnest(ARRAY[
   $q$UPDATE portal.form_submissions SET signed_name='x'$q$,
   'DELETE FROM portal.form_submissions',
   'TRUNCATE portal.form_submissions CASCADE']) q;
 -- Table constraints hold without the functions.
-SELECT pg_temp.expect('23514',format('INSERT INTO portal.form_submissions(child_id,family_id,form,version,membership_id,membership_generation,child_name,definition,answers,signed_name,request_id) SELECT child_id,family_id,%L,99,membership_id,0,child_name,definition,answers,%L,gen_random_uuid() FROM portal.form_submissions LIMIT 1',f,n))
+SELECT pg_temp.expect('23514',format('INSERT INTO portal.form_submissions(child_id,family_id,form,version,membership_id,membership_generation,child_name,definition,answers,privacy_url,terms_url,signed_name,request_id) SELECT child_id,family_id,%L,99,membership_id,0,child_name,definition,answers,privacy_url,terms_url,%L,gen_random_uuid() FROM portal.form_submissions LIMIT 1',f,n))
   FROM (VALUES ('about','Name'),('health',NULL),('health',' Name '),('bogus','Name')) v(f,n);
 SELECT pg_temp.expect('23503',$q$INSERT INTO portal.form_drafts(child_id,family_id,form,membership_id,membership_generation,answers,revision) SELECT '62000000-0000-4000-8000-000000000001','61000000-0000-4000-8000-000000000002','health',id,0,'{}',1 FROM portal.memberships WHERE subject='forms-other'$q$);
 SELECT pg_temp.expect('23514',$q$UPDATE portal.form_settings SET open=true,privacy_url=NULL$q$);
@@ -196,6 +203,9 @@ SELECT pg_temp.submit('forms-back','62000000-0000-4000-8000-000000000001','faith
 SELECT portal.save_form_draft('forms-back','62000000-0000-4000-8000-000000000001','registration','{"old":true}',1);
 RESET ROLE;
 SELECT portal.revoke_membership('forms-admin',(SELECT id FROM portal.memberships WHERE subject='forms-back'));
+SELECT pg_temp.ok(NOT EXISTS(SELECT 1 FROM portal.form_drafts d JOIN portal.memberships m ON m.id=d.membership_id WHERE m.subject='forms-back'),'removed parent draft kept');
+SELECT pg_temp.ok(EXISTS(SELECT 1 FROM portal.form_drafts d JOIN portal.memberships m ON m.id=d.membership_id WHERE m.subject='forms-b'),'another parent draft lost');
+SELECT pg_temp.ok(EXISTS(SELECT 1 FROM portal.form_submissions s JOIN portal.memberships m ON m.id=s.membership_id WHERE m.subject='forms-back'),'signed form lost');
 SET LOCAL ROLE forms_runtime_test;
 SELECT pg_temp.expect('42501',q) FROM unnest(ARRAY[
   $q$SELECT * FROM portal.forms_gate('forms-back')$q$,

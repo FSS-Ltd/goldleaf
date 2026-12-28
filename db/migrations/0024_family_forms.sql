@@ -1,5 +1,12 @@
 -- Forward-only. Requires 0021. Caller identity is supplied only by the verified server boundary.
 BEGIN;
+-- The foreign keys briefly block writes to memberships and children. Fail rather than queue.
+SET LOCAL lock_timeout = '3s';
+DO $$ BEGIN
+  IF to_regprocedure('portal.revoke_membership_checked(text,uuid,text,uuid,bigint)') IS NULL THEN
+    RAISE EXCEPTION 'apply 0021_checked_membership_revocation.sql first';
+  END IF;
+END $$;
 CREATE TABLE portal.form_settings (
   singleton boolean PRIMARY KEY DEFAULT true CHECK (singleton),
   open boolean NOT NULL DEFAULT false,
@@ -34,6 +41,8 @@ CREATE TABLE portal.form_submissions (
   child_name text NOT NULL,
   definition jsonb NOT NULL CHECK (jsonb_typeof(definition) = 'object' AND octet_length(definition::text) <= 65536),
   answers jsonb NOT NULL CHECK (jsonb_typeof(answers) = 'object' AND octet_length(answers::text) <= 65536),
+  privacy_url text NOT NULL,
+  terms_url text NOT NULL,
   signed_name text CHECK (signed_name = btrim(signed_name, E' \t\r\n') AND length(signed_name) BETWEEN 1 AND 120),
   request_id uuid NOT NULL UNIQUE,
   submitted_at timestamptz NOT NULL DEFAULT clock_timestamp(),
@@ -52,7 +61,11 @@ CREATE TABLE portal.form_access_log (
   id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   membership_id uuid NOT NULL REFERENCES portal.memberships(id),
   child_id uuid REFERENCES portal.children(id),
-  action text NOT NULL CHECK (action IN ('set_gate','read_child_forms','id_seen','id_unseen')),
+  action text NOT NULL CHECK (action IN ('forms_opened','forms_closed','read_child_forms','id_seen','id_unseen')),
+  submission_id uuid REFERENCES portal.form_submissions(id),
+  collector_index integer,
+  privacy_url text,
+  terms_url text,
   at timestamptz NOT NULL DEFAULT clock_timestamp()
 );
 REVOKE ALL ON portal.form_settings, portal.form_drafts, portal.form_submissions, portal.form_id_checks, portal.form_access_log FROM PUBLIC;
@@ -67,6 +80,16 @@ CREATE TRIGGER portal_form_submission_immutable BEFORE UPDATE OR DELETE ON porta
   FOR EACH ROW EXECUTE FUNCTION portal.refuse_form_change();
 CREATE TRIGGER portal_form_submission_no_truncate BEFORE TRUNCATE ON portal.form_submissions
   FOR EACH STATEMENT EXECUTE FUNCTION portal.refuse_form_change();
+
+-- Unsigned answers go with the access. Signed versions stay.
+CREATE FUNCTION portal.discard_form_drafts() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, portal, pg_temp AS $$
+BEGIN
+  DELETE FROM portal.form_drafts d WHERE d.membership_id = NEW.id;
+  RETURN NULL;
+END $$;
+CREATE TRIGGER portal_membership_discard_form_drafts AFTER UPDATE OF revoked_at ON portal.memberships
+  FOR EACH ROW WHEN (OLD.revoked_at IS NULL AND NEW.revoked_at IS NOT NULL) EXECUTE FUNCTION portal.discard_form_drafts();
 
 CREATE FUNCTION portal.form_keys() RETURNS text[]
 LANGUAGE sql IMMUTABLE SECURITY DEFINER SET search_path = pg_catalog, portal, pg_temp AS $$
@@ -103,7 +126,8 @@ BEGIN
   END IF;
   UPDATE portal.form_settings s SET open = p_open, privacy_url = coalesce(p_privacy_url, s.privacy_url),
     terms_url = coalesce(p_terms_url, s.terms_url), updated_at = clock_timestamp(), updated_by = actor;
-  INSERT INTO portal.form_access_log(membership_id, action) VALUES (actor, 'set_gate');
+  INSERT INTO portal.form_access_log(membership_id, action, privacy_url, terms_url)
+    SELECT actor, CASE WHEN p_open THEN 'forms_opened' ELSE 'forms_closed' END, s.privacy_url, s.terms_url FROM portal.form_settings s;
 END $$;
 
 CREATE FUNCTION portal.list_parent_forms(p_subject text)
@@ -164,7 +188,7 @@ END $$;
 
 CREATE FUNCTION portal.submit_form(p_subject text, p_child uuid, p_form text, p_definition jsonb, p_answers jsonb, p_signed_name text, p_expected_revision bigint, p_request uuid) RETURNS uuid
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, portal, pg_temp AS $$
-DECLARE parent record; child portal.children%ROWTYPE; previous portal.form_submissions%ROWTYPE; gate_open boolean; signature text := btrim(p_signed_name, E' \t\r\n'); result uuid;
+DECLARE parent record; child portal.children%ROWTYPE; previous portal.form_submissions%ROWTYPE; settings portal.form_settings%ROWTYPE; signature text := btrim(p_signed_name, E' \t\r\n'); result uuid;
 BEGIN
   parent := portal.require_form_parent(p_subject, p_child);
   IF p_form IS NULL OR p_form <> ALL (portal.form_keys()) OR p_expected_revision IS NULL OR p_request IS NULL
@@ -174,7 +198,7 @@ BEGIN
     OR (p_form <> 'about' AND (signature IS NULL OR length(signature) NOT BETWEEN 1 AND 120)) THEN
     RAISE EXCEPTION 'invalid submission' USING ERRCODE = '22023';
   END IF;
-  SELECT s.open INTO gate_open FROM portal.form_settings s FOR SHARE;
+  SELECT * INTO settings FROM portal.form_settings s FOR SHARE;
   SELECT * INTO child FROM portal.children c WHERE c.id = p_child FOR NO KEY UPDATE;
   SELECT * INTO previous FROM portal.form_submissions s WHERE s.request_id = p_request;
   IF FOUND THEN
@@ -185,7 +209,7 @@ BEGIN
     RETURN previous.id;
   END IF;
   -- Consent that was given can always be changed, open or closed.
-  IF NOT gate_open AND NOT (p_form IN ('photos','faith') AND EXISTS (SELECT 1 FROM portal.form_submissions s
+  IF settings.open IS NOT TRUE AND NOT (p_form IN ('photos','faith') AND EXISTS (SELECT 1 FROM portal.form_submissions s
       WHERE s.child_id = p_child AND s.form = p_form AND s.membership_id = parent.actor)) THEN
     RAISE EXCEPTION 'forms closed' USING ERRCODE = '55000';
   END IF;
@@ -193,8 +217,8 @@ BEGIN
       AND d.membership_id = parent.actor AND d.membership_generation = parent.generation), 0) <> p_expected_revision THEN
     RAISE EXCEPTION 'draft changed' USING ERRCODE = '40001';
   END IF;
-  INSERT INTO portal.form_submissions(child_id, family_id, form, version, membership_id, membership_generation, child_name, definition, answers, signed_name, request_id)
-    SELECT p_child, child.family_id, p_form, coalesce(max(s.version), 0) + 1, parent.actor, parent.generation, child.display_name, p_definition, p_answers, signature, p_request
+  INSERT INTO portal.form_submissions(child_id, family_id, form, version, membership_id, membership_generation, child_name, definition, answers, privacy_url, terms_url, signed_name, request_id)
+    SELECT p_child, child.family_id, p_form, coalesce(max(s.version), 0) + 1, parent.actor, parent.generation, child.display_name, p_definition, p_answers, settings.privacy_url, settings.terms_url, signature, p_request
       FROM portal.form_submissions s WHERE s.child_id = p_child AND s.form = p_form
     RETURNING id INTO result;
   DELETE FROM portal.form_drafts d WHERE d.child_id = p_child AND d.form = p_form AND d.membership_id = parent.actor;
@@ -219,7 +243,7 @@ BEGIN
 END $$;
 
 CREATE FUNCTION portal.read_admin_child_forms(p_subject text, p_child uuid)
-RETURNS TABLE(submission_id uuid, form text, version integer, membership_id uuid, signer_active boolean, child_name text, definition jsonb, answers jsonb, signed_name text, submitted_at timestamptz, id_seen_indexes integer[])
+RETURNS TABLE(submission_id uuid, form text, version integer, membership_id uuid, signer_active boolean, child_name text, definition jsonb, answers jsonb, signed_name text, submitted_at timestamptz, id_seen_indexes integer[], privacy_url text, terms_url text)
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, portal, pg_temp AS $$
 DECLARE actor uuid;
 BEGIN
@@ -227,7 +251,8 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM portal.children c WHERE c.id = p_child) THEN RAISE EXCEPTION 'not authorised' USING ERRCODE = '42501'; END IF;
   INSERT INTO portal.form_access_log(membership_id, child_id, action) VALUES (actor, p_child, 'read_child_forms');
   RETURN QUERY SELECT s.id, s.form, s.version, s.membership_id, m.revoked_at IS NULL, s.child_name, s.definition, s.answers, s.signed_name, s.submitted_at,
-      ARRAY(SELECT i.collector_index FROM portal.form_id_checks i WHERE i.submission_id = s.id ORDER BY i.collector_index)
+      ARRAY(SELECT i.collector_index FROM portal.form_id_checks i WHERE i.submission_id = s.id ORDER BY i.collector_index),
+      s.privacy_url, s.terms_url
     FROM portal.form_submissions s JOIN portal.memberships m ON m.id = s.membership_id
     WHERE s.child_id = p_child ORDER BY s.submitted_at DESC, s.version DESC, s.id;
 END $$;
@@ -249,8 +274,9 @@ BEGIN
   ELSE
     DELETE FROM portal.form_id_checks i WHERE i.submission_id = p_submission AND i.collector_index = p_index;
   END IF;
-  INSERT INTO portal.form_access_log(membership_id, child_id, action) VALUES (actor, target.child_id, CASE WHEN p_seen THEN 'id_seen' ELSE 'id_unseen' END);
+  INSERT INTO portal.form_access_log(membership_id, child_id, action, submission_id, collector_index)
+    VALUES (actor, target.child_id, CASE WHEN p_seen THEN 'id_seen' ELSE 'id_unseen' END, p_submission, p_index);
   PERFORM pg_notify('portal_changes',json_build_object('kind','child','id',target.child_id)::text);
 END $$;
-REVOKE ALL ON FUNCTION portal.refuse_form_change(), portal.form_keys(), portal.require_form_parent(text,uuid), portal.forms_gate(text), portal.set_forms_gate(text,boolean,text,text), portal.list_parent_forms(text), portal.read_parent_form(text,uuid,text), portal.save_form_draft(text,uuid,text,jsonb,bigint), portal.submit_form(text,uuid,text,jsonb,jsonb,text,bigint,uuid), portal.list_admin_forms(text), portal.read_admin_child_forms(text,uuid), portal.set_collector_id_seen(text,uuid,integer,boolean) FROM PUBLIC;
+REVOKE ALL ON FUNCTION portal.refuse_form_change(), portal.discard_form_drafts(), portal.form_keys(), portal.require_form_parent(text,uuid), portal.forms_gate(text), portal.set_forms_gate(text,boolean,text,text), portal.list_parent_forms(text), portal.read_parent_form(text,uuid,text), portal.save_form_draft(text,uuid,text,jsonb,bigint), portal.submit_form(text,uuid,text,jsonb,jsonb,text,bigint,uuid), portal.list_admin_forms(text), portal.read_admin_child_forms(text,uuid), portal.set_collector_id_seen(text,uuid,integer,boolean) FROM PUBLIC;
 COMMIT;

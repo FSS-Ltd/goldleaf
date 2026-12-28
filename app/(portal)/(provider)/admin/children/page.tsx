@@ -72,6 +72,22 @@ async function AdminChildren({
                   familyId={selected.id}
                   requestId={randomUUID()}
                 />
+                {children.length > 0 && (
+                  <ul className="mt-5 divide-y divide-[#e3d7c3] text-sm">
+                    {children.map((child) => (
+                      <li key={child.id} className="flex items-center justify-between gap-4">
+                        <span>{child.display_name}</span>
+                        <Link
+                          href={`/admin/forms/${child.id}`}
+                          prefetch={false}
+                          className="inline-flex min-h-11 items-center underline"
+                        >
+                          Forms<span className="sr-only"> for {child.display_name}</span>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </section>
               <section className="rounded-[14px] border border-[#e3d7c3] bg-[#f6eee2] p-6">
                 <h2 className="!text-xl">Schedule a session</h2>

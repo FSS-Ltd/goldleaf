@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { familyForms, type FormKey } from "./portal/forms/definition";
 import {
-  changesFrom, childProfile, collection, collectorsOf, groupStatus, namedTag, parseDefinition, safetyFacts, submissionRow,
+  allergyLine, changesFrom, childProfile, collectingName, collection, oneParentOnly, collectorsOf, groupStatus, namedTag, parseDefinition, safetyFacts, submissionRow,
   type AdminSubmission, type SafetyFact,
 } from "./portal/forms/safety";
 
@@ -100,6 +100,7 @@ test("each collector is listed once, with who named them", () => {
     sub("collection", dad, 2, { collectors: [{ ...adult, name: " test  aunt", mobile: "07700900000" }, uncle], password: "bluebell" }),
   ]);
   assert.deepEqual(lists.people.map((person) => [person.name, namedTag(person.namedBy, lists.from.length)]), [[" test  aunt", "Named by both parents"], ["Test Uncle", "Named by Test Dad only"]]);
+  assert.deepEqual(lists.people.map((person) => oneParentOnly(person, lists.from.length)), [false, true]);
   assert.equal(lists.passwords.length, 1);
   assert.equal(namedTag(lists.people[0].namedBy, 1), null);
 });
@@ -209,4 +210,32 @@ test("facts run in the order they are needed at the door", () => {
 test("the stored confirmation tick is kept with the wording", () => {
   assert.equal(parseDefinition(familyForms.registration)?.confirmation, familyForms.registration.confirmation);
   assert.equal(parseDefinition(familyForms.health)?.confirmation, undefined);
+});
+
+test("people both parents named come before people only one named", () => {
+  const person = (name: string) => ({ ...adult, name });
+  const lists = collection([
+    sub("collection", mum, 1, { collectors: [person("Test Both")] }),
+    sub("collection", dad, 2, { collectors: [person("Test Dads"), person("Test Both")] }),
+  ]);
+  assert.deepEqual(lists.people.map((entry) => [entry.name, oneParentOnly(entry, 2)]), [["Test Both", false], ["Test Dads", true]]);
+  const single = collection([sub("collection", mum, 1, { collectors: [adult] })]);
+  assert.equal(oneParentOnly(single.people[0], single.from.length), false);
+});
+
+test("the allergy line under the name says what is known", () => {
+  const line = (...subs: AdminSubmission[]) => allergyLine(safetyFacts(subs));
+  const no = { hasAllergies: false };
+  const two = { hasAllergies: true, allergies: [{ allergy: "Peanuts" }, { allergy: "tree nuts" }] };
+  assert.equal(line(), "Health form not returned");
+  assert.equal(line(sub("health", mum, 1, no), sub("health", dad, 2, no)), null);
+  assert.equal(line(sub("health", mum, 1, two), sub("health", dad, 2, no)), "Allergies: Peanuts and tree nuts");
+  assert.equal(line(sub("health", mum, 1, two), sub("health", dad, 2, { hasAllergies: true, allergies: [{ allergy: " peanuts" }] })), "Allergies: Peanuts and tree nuts");
+  assert.equal(line(sub("health", mum, 1, {})), "Allergy question not answered");
+  assert.equal(line(sub("health", mum, 1, { hasAllergies: true })), "Has allergies, no details given");
+});
+
+test("the collecting heading uses the preferred name, else the first name", () => {
+  assert.equal(collectingName("Amara Jane Example", "Ama"), "Ama");
+  assert.equal(collectingName(" Amara Jane Example", null), "Amara");
 });

@@ -266,8 +266,25 @@ export function collection(all: AdminSubmission[]): Collection {
     const password = textOf(submission.answers.password).trim();
     passwords.set(password, [...(passwords.get(password) ?? []), source]);
   }
-  return { people: [...people.values()], contacts: [...contacts.values()], passwords: [...passwords].map(([password, sources]) => ({ password, from: sources })), from };
+  // Those every parent named come first; the order is otherwise the newest form's.
+  const ordered = [...people.values()].sort((a, b) => Number(oneParentOnly(a, from.length)) - Number(oneParentOnly(b, from.length)));
+  return { people: ordered, contacts: [...contacts.values()], passwords: [...passwords].map(([password, sources]) => ({ password, from: sources })), from };
 }
+
+export const oneParentOnly = (person: Person, signers: number) => person.namedBy.length < signers;
+
+/** The line under the child's name. Null only when everyone asked answered No. */
+export function allergyLine(facts: SafetyFact[]): string | null {
+  const health = facts.find((entry) => entry.key === "health");
+  if (health) return health.missing;
+  const items = facts.find((entry) => entry.key === "allergies")?.groups.filter((group) => group.concern).flatMap((group) => group.items) ?? [];
+  const names = new Map(items.filter((entry) => entry.details.length && entry.title).map((entry) => [same(entry.title), entry.title.trim()]));
+  if (names.size) return `Allergies: ${new Intl.ListFormat("en-GB").format(names.values())}`;
+  return items[0]?.title || null;
+}
+
+export const collectingName = (childName: string, preferredName: string | null) =>
+  preferredName?.trim() || childName.trim().split(/\s+/)[0];
 
 /** Who named a person. Says nothing until there are two parents to tell apart. */
 export function namedTag(namedBy: SafetySource[], signers: number): string | null {

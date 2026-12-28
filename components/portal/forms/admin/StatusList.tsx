@@ -59,7 +59,11 @@ export function StatusList({ families }: { families: FamilyStatus[] }) {
                   <Missing child={child} />
                   <details className="mt-1">
                     <summary className={`${disclosure} text-sm`}>
-                      <span>Show all six forms<span className="sr-only"> for {child.childName}</span></span>
+                      <span>
+                        <span className="[details[open]>summary_&]:hidden">Show all six forms</span>
+                        <span className="hidden [details[open]>summary_&]:inline">Hide the six forms</span>
+                        <span className="sr-only"> for {child.childName}</span>
+                      </span>
                       <ChevronDown size={20} aria-hidden="true" className={chevron} />
                     </summary>
                     <dl className="divide-y divide-[#e3d7c3]">

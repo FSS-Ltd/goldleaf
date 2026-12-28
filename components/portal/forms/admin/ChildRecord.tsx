@@ -1,7 +1,8 @@
+import { TriangleAlert } from "lucide-react";
 import Link from "next/link";
 import { ageFrom } from "@/lib/portal/forms/answers";
 import type { FormKey } from "@/lib/portal/forms/definition";
-import { childProfile, collection, safetyFacts, type AdminSubmission } from "@/lib/portal/forms/safety";
+import { allergyLine, childProfile, collectingName, collection, safetyFacts, type AdminSubmission } from "@/lib/portal/forms/safety";
 import { ukDay } from "./format";
 import { FormRecords } from "./FormRecord";
 import type { SaveIdSeen } from "./IdSeen";
@@ -18,11 +19,12 @@ const printCss = (childName: string) => `
   @top-left { content: ${cssString(childName)}; font: 9pt sans-serif; }
   @top-right { content: "Page " counter(page) " of " counter(pages); font: 9pt sans-serif; }
 }
-html { font-size: 12px; }
+html { font-size: 11px; }
 body { background: #fff; font-size: 1rem; line-height: 1.35; }
 :has(> #main) { min-height: 0; padding: 0; background: #fff; }
 :has(> #main) > :not(#main) { display: none !important; }
 #main { max-width: none; padding: 0 1px; }
+html[data-safety] #forms { display: none; }
 `;
 
 const jumps = [["collecting", "Collecting"], ["health", "Health"], ["contacts", "Contacts"], ["forms", "Forms"]];
@@ -39,6 +41,7 @@ export function ChildRecord({ childName, familyId, familyName, submissions, draf
   const { dateOfBirth, preferredName } = childProfile(submissions);
   const [restrictions, ...facts] = safetyFacts(submissions);
   const lists = collection(submissions);
+  const allergies = allergyLine(facts);
   const other = ["dietary", "photos"];
   return (
     <article className="max-w-3xl print:max-w-none">
@@ -53,6 +56,13 @@ export function ChildRecord({ childName, familyId, familyName, submissions, draf
         {preferredName && `. Likes to be called ${preferredName}`}
         <span className="hidden print:inline">. Printed <span data-print-date>{ukDay(today.toISOString())}</span></span>
       </p>
+      {allergies && (
+        <p>
+          <a href="#health" className="inline-flex min-h-11 items-center gap-1.5 font-semibold text-[#9e2a2b] underline [overflow-wrap:anywhere] print:min-h-0">
+            <TriangleAlert size={16} className="shrink-0" aria-hidden="true" />{allergies}
+          </a>
+        </p>
+      )}
       <p className="text-sm print:hidden">
         <Link href={`/admin/families/${familyId}`} prefetch={false} className="inline-flex min-h-11 items-center underline">{familyName}</Link>
       </p>
@@ -61,7 +71,7 @@ export function ChildRecord({ childName, familyId, familyName, submissions, draf
           <a key={id} href={`#${id}`} className="inline-flex min-h-11 min-w-11 items-center justify-center px-2.5 text-sm underline first:pl-0">{label}</a>
         ))}
       </nav>
-      <Collecting childName={childName} restrictions={restrictions} lists={lists} save={save} />
+      <Collecting name={collectingName(childName, preferredName)} restrictions={restrictions} lists={lists} save={save} />
       <Section id="health" title="Health">
         <Facts facts={facts.filter((fact) => !other.includes(fact.key))} />
       </Section>

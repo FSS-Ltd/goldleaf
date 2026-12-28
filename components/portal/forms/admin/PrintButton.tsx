@@ -13,6 +13,7 @@ export function PrintButton() {
       for (const element of opened) element.open = true;
     };
     const close = () => {
+      document.documentElement.removeAttribute("data-safety");
       for (const element of opened) element.open = false;
       opened = [];
     };
@@ -23,9 +24,15 @@ export function PrintButton() {
       window.removeEventListener("afterprint", close);
     };
   }, []);
+  // The safety sheet is the record without its forms. The browser's own print command gives the full record.
+  const print = (safety: boolean) => {
+    document.documentElement.toggleAttribute("data-safety", safety);
+    window.print();
+  };
   return (
-    <button type="button" className={secondary} onClick={() => window.print()}>
-      Print record
-    </button>
+    <div className="flex flex-wrap gap-2">
+      <button type="button" className={secondary} onClick={() => print(true)}>Print safety sheet</button>
+      <button type="button" className={secondary} onClick={() => print(false)}>Print full record</button>
+    </div>
   );
 }

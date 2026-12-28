@@ -1,5 +1,9 @@
 # Graph Report - portal-forms-admin-03653d  (2026-12-28)
 
+## Scoped public site update (2026-12-28)
+
+Graphify AST extraction was rerun over the 365 tracked script files after the family forms merge. Nine feature nodes (TUTORING, TUTORING-EARLY, TUTORING-PRIMARY, HOME-EDUCATION, BOOKS, FREE-RESOURCES, SITE-NAV, WAITLIST, PUBLIC-MAIL) come from `FEATURE_TREE.md` with source-linked references. `graph.json` now holds 987 nodes and 1252 edges and was re-clustered; the sections below predate that. Document, image and SQL nodes were kept and not re-extracted.
+
 ## Corpus Check
 - 346 files · ~241,523 words
 - Verdict: corpus is large enough that graph structure adds value.

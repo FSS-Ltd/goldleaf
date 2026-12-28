@@ -1,7 +1,7 @@
 import { TriangleAlert } from "lucide-react";
 import type { ReactNode } from "react";
 import {
-  namedTag, oneParentOnly,
+  namedTag, oneParentOnly, signer,
   type Collection, type SafetyFact, type SafetyGroup, type SafetySource,
 } from "@/lib/portal/forms/safety";
 import { missingBox, muted, sectionHeading, telHref, ukDay } from "./format";
@@ -17,7 +17,6 @@ function Tel({ value }: { value: string }) {
   return <a className="inline-flex min-h-11 min-w-11 items-center underline print:min-h-0 print:min-w-0" href={telHref(value)}>{value}</a>;
 }
 
-const signer = (source: SafetySource) => `${source.signedName}${source.removed ? " (access since removed)" : ""}`;
 const signers = (from: SafetySource[]) => from.map(signer).join(" and ");
 const whoAndWhen = (from: SafetySource[]) => from.map((source) => `${signer(source)}, ${ukDay(source.at)}`).join("; ");
 
@@ -235,8 +234,8 @@ export function Contacts({ lists }: { lists: Collection }) {
             <li key={`${person.name}|${person.mobile}`} className="break-inside-avoid">
               <p className="font-semibold">{person.name}</p>
               {person.relationship && <p>{person.relationship}</p>}
-              {[["Mobile", person.mobile], ["Other phone", person.otherPhone]].map(([label, number]) => number && (
-                <p key={label}><span className="sr-only">{label} </span><Tel value={number} /></p>
+              {[["Mobile", person.mobile], ...person.otherPhones.map((phone) => ["Other phone", phone])].map(([label, number]) => number && (
+                <p key={number}><span className="sr-only">{label} </span><Tel value={number} /></p>
               ))}
               {tag && <p className={`text-sm ${muted}`}>{tag}</p>}
             </li>

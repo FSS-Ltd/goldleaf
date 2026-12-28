@@ -153,8 +153,24 @@ test("a parent dropping their own allergy is flagged as changed", () => {
 test("emergency contacts are listed once each, keeping the other number either parent gave", () => {
   const lists = collection([sub("collection", mum, 1, { contacts: [{ ...adult, otherPhone: "01233 900000" }] }), sub("collection", dad, 2, { contacts: [adult] })]);
   assert.equal(lists.contacts.length, 1);
-  assert.equal(lists.contacts[0].otherPhone, "01233 900000");
+  assert.deepEqual(lists.contacts[0].otherPhones, ["01233 900000"]);
   assert.equal(namedTag(lists.contacts[0].namedBy, 2), "Named by both parents");
+  const both = collection([
+    sub("collection", mum, 1, { contacts: [{ ...adult, otherPhone: "01233 900000" }] }),
+    sub("collection", dad, 2, { contacts: [{ ...adult, otherPhone: "01233 900555" }] }),
+  ]);
+  assert.deepEqual([...both.contacts[0].otherPhones].sort(), ["01233 900000", "01233 900555"]);
+});
+
+test("one number written two ways is one person, and removed access shows beside the name", () => {
+  const abroad = { ...adult, mobile: "+44 7700 900000" };
+  const lists = collection([
+    sub("collection", mum, 1, { collectors: [{ ...adult, mobile: "07700900000" }] }),
+    sub("collection", dad, 2, { collectors: [abroad, { ...adult, name: "Test Uncle" }] }, { signer_active: false }),
+  ]);
+  assert.equal(lists.people.length, 2);
+  assert.equal(oneParentOnly(lists.people[0], 2), false);
+  assert.match(namedTag(lists.people[1].namedBy, 2)!, /access since removed/);
 });
 
 test("a malformed stored definition is rejected, not thrown, and safety still reads answers", () => {

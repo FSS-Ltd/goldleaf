@@ -211,10 +211,14 @@ function Editor({
     };
   }, [last]);
 
-  // A reload keeps the step number in history while the form starts again at the first step.
-  // Spreading keeps what Next stores there.
+  const shownStep = useRef(0);
   useEffect(() => {
-    window.history.replaceState({ ...window.history.state, formStep: 0 }, "");
+    shownStep.current = step;
+  }, [step]);
+  // A reload keeps the old step number in history while the form starts again at the first step.
+  // Next can also hide and re-show this page with its step kept. Spreading keeps what Next stores there.
+  useEffect(() => {
+    window.history.replaceState({ ...window.history.state, formStep: shownStep.current }, "");
   }, []);
 
   // Saves once typing pauses, so a long step is not lost with the tab.
@@ -301,6 +305,8 @@ function Editor({
     if (needsReload(result.reason)) {
       queue.finish();
       setReload(true);
+      // Nothing saves from here on, so the bar has to say so on every step.
+      setSaveState({ status: "error", reason: result.reason, message: result.message });
     }
     setErrors(result.errors ?? {});
     setSignError(result.message);

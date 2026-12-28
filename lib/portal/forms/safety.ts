@@ -220,7 +220,7 @@ export function safetyFacts(all: AdminSubmission[]): SafetyFact[] {
 }
 
 export interface Tick { submissionId: string; index: number }
-export interface Person { name: string; relationship: string; mobile: string; otherPhone: string; namedBy: SafetySource[] }
+export interface Person { name: string; relationship: string; mobile: string; otherPhones: string[]; namedBy: SafetySource[] }
 export interface Collector extends Person { seen: boolean; ticks: Tick[] }
 export interface Collection {
   people: Collector[];
@@ -229,7 +229,10 @@ export interface Collection {
   from: SafetySource[];
 }
 
-const personKey = (name: string, mobile: string) => `${name}|${mobile}`.replace(/\s+/g, "").toLowerCase();
+const phoneKey = (phone: string) => phone.replace(/[^\d+]/g, "").replace(/^(\+|00)44/, "0");
+const personKey = (name: string, mobile: string) => `${name.replace(/\s+/g, "").toLowerCase()}|${phoneKey(mobile)}`;
+
+export const signer = (source: SafetySource) => `${source.signedName}${source.removed ? " (access since removed)" : ""}`;
 
 /** Adds the signer to a person already listed under this name and number, or lists them. */
 function named<T extends Person>(people: Map<string, T>, source: SafetySource, person: T): T {
@@ -253,15 +256,16 @@ export function collection(all: AdminSubmission[]): Collection {
     const source = sourceOf(all, submission, "collection");
     from.push(source);
     for (const { index, idSeen, ...person } of collectorsOf(submission)) {
-      const known = named(people, source, { ...person, otherPhone: "", namedBy: [], seen: true, ticks: [] });
+      const known = named(people, source, { ...person, otherPhones: [], namedBy: [], seen: true, ticks: [] });
       known.seen &&= idSeen;
       known.ticks.push({ submissionId: submission.id, index });
     }
     for (const row of rowsOf(submission.answers.contacts)) {
       const known = named(contacts, source, {
-        name: textOf(row.name), relationship: textOf(row.relationship), mobile: textOf(row.mobile), otherPhone: "", namedBy: [],
+        name: textOf(row.name), relationship: textOf(row.relationship), mobile: textOf(row.mobile), otherPhones: [], namedBy: [],
       });
-      known.otherPhone ||= textOf(row.otherPhone);
+      const other = textOf(row.otherPhone);
+      if (other && !known.otherPhones.some((phone) => phoneKey(phone) === phoneKey(other))) known.otherPhones.push(other);
     }
     const password = textOf(submission.answers.password).trim();
     passwords.set(password, [...(passwords.get(password) ?? []), source]);
@@ -290,7 +294,7 @@ export const collectingName = (childName: string, preferredName: string | null) 
 export function namedTag(namedBy: SafetySource[], signers: number): string | null {
   if (signers < 2) return null;
   if (namedBy.length === signers) return signers === 2 ? "Named by both parents" : "Named by all parents";
-  return `Named by ${namedBy.map((source) => source.signedName).join(" and ")} only`;
+  return `Named by ${namedBy.map(signer).join(" and ")} only`;
 }
 
 export function childProfile(all: AdminSubmission[]) {

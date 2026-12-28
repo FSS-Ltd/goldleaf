@@ -105,7 +105,7 @@ Open for the client before opening the forms: approve the portal privacy notice 
 ## Rollout
 
 1. Merge the schema and its tests. This does not change any database.
-2. With explicit approval: take a Neon snapshot, apply 0024, then the grants. Development first. (0021, which it needs, was applied to production on 28 December 2026.)
+2. Done on 28 December 2026, with the user's approval: 0021 to production, then 0024 and its grants to development and production. Restore points: snapshot `before-0021-2026-12-28` and branch `backup-before-0024-2026-12-28`.
 3. Merge the parent and admin screens. They stay closed.
 4. Admin opens the forms after the notice and terms are published.
 

@@ -2,7 +2,11 @@ import type { MetadataRoute } from "next";
 import { site } from "@/content/site";
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const paths = ["/", "/how-we-teach", "/about", "/enquire", "/privacy"];
+  const paths = [
+    "/", "/tutoring", "/tutoring/early-years", "/tutoring/primary",
+    "/home-education/explorers", "/home-education/curriculum", "/books", "/free-resources",
+    "/how-we-teach", "/about", "/enquire", "/privacy",
+  ];
   return paths.map((p) => ({
     url: new URL(p, site.siteUrl).toString(),
     changeFrequency: p === "/" ? "weekly" : "monthly",

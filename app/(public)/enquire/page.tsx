@@ -10,16 +10,16 @@ import { breadcrumbSchema } from "@/lib/schema-org";
 export const metadata: Metadata = {
   title: "Enquire about tutoring",
   description:
-    "Ask about a place with Goldleaf Tutoring in Ashford, Kent. A short form, a reply within 2 working days, then a chat.",
+    "Ask about tutoring for ages 2 to 11 with Goldleaf Tutoring in Ashford, Kent. A short form, a reply within 2 working days, then a chat.",
   alternates: { canonical: "/enquire" },
   openGraph: { title: "Enquire about tutoring", url: "/enquire", images: ["/opengraph-image.png"] },
 };
 
 const steps = [
-  { n: "1", t: "You send an enquiry", d: "Tell us your child's age and the days you would like." },
+  { n: "1", t: "You send an enquiry", d: "Tell us your child's age and how often you would like sessions." },
   { n: "2", t: "We have a chat", d: `${site.tutor.firstName} replies within 2 working days to talk it through.` },
-  { n: "3", t: "A short play-based check", d: "A relaxed first visit so we know where your child's learning begins." },
-  { n: "4", t: "An All About Me form", d: "Before the first session you share your child's words, routines and comforters, and a few printed photos." },
+  { n: "3", t: "A short play-based check", ages: "Ages 2 to 4", d: "A relaxed first visit so we know where your child's learning begins." },
+  { n: "4", t: "An All About Me form", ages: "Ages 2 to 4", d: "Before the first session you share your child's words, routines and comforters, and a few printed photos." },
 ];
 
 export default function Enquire() {
@@ -41,6 +41,7 @@ export default function Enquire() {
                 <span aria-hidden="true" className="grid size-9 place-items-center rounded-full bg-ink font-semibold text-paper">{s.n}</span>
                 <div>
                   <p className="font-semibold">{s.t}</p>
+                  {s.ages && <p className="text-ink-soft">{s.ages}</p>}
                   <p className="mt-1 text-ink-soft">{s.d}</p>
                 </div>
               </li>

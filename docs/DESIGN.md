@@ -66,7 +66,7 @@ Goldleaf now offers more than tutoring for ages 2 to 4. The site describes one s
 
 ### Decisions
 - Menu matches the client's order. "All tutoring prices" is the one addition, because Pricing leaves the top level.
-- Growth shows status. The three home routes hang on the existing vine: Tutoring is in full leaf because it is open, Home Education has fewer leaves, Books is a seed. This carries the one signature moment (the stage path) to the home page without a new effect.
+- Growth shows status. The three home routes hang on the existing vine: Tutoring has the most leaves because it opens first, Home Education has fewer, Books is a seed. This carries the one signature moment (the stage path) to the home page without a new effect.
 - The founding offer and small groups always carry "ages 2 to 4 only". The founding button leaves shared bands and appears only on Early Years.
 - Waiting lists reuse the enquiry route: zod validation, honeypot, one plain-text email to Goldleaf through Resend. Nothing is stored and there is no new service. Ceiling: Goldleaf keeps the list by hand. Move to a mailing service when it outgrows an inbox.
 - Location is asked only for ages 2 to 4, because the Primary venue is unconfirmed.

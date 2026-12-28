@@ -7,7 +7,7 @@ export const site = {
     firstName: "Deborah",
     initials: "DN",
     // Client wording, website overview of 28 December 2026, section 7. A photo is still needed.
-    bio: "Deborah is a qualified teacher with a law degree and a Master's. She has taught at a grammar school and runs a learning centre for children aged 5 to 18. She has also home-educated her own children since they were 1, and taught them to read and write.",
+    bio: "Deborah is a qualified teacher with a law degree and a Master’s. She has taught at a grammar school and runs a learning centre for children aged 5 to 18. She has also home-educated her own children since they were 1, and taught them to read and write.",
   },
   area: { town: "Ashford", county: "Kent", region: "GB" },
   // Enquiries go here, and the address is shown as the fallback contact. Override with NEXT_PUBLIC_CONTACT_EMAIL.

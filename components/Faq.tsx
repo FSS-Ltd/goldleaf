@@ -1,10 +1,10 @@
 import { ChevronDown } from "lucide-react";
-import { faqs } from "@/content/faq";
+import type { Faq as Item } from "@/content/faq";
 
-export function Faq() {
+export function Faq({ items }: { items: Item[] }) {
   return (
     <div className="divide-y divide-line border-y border-line">
-      {faqs.map((f) => (
+      {items.map((f) => (
         <details key={f.q} className="group py-1">
           <summary className="flex min-h-14 items-center justify-between gap-4 py-3 font-semibold">
             <span>{f.q}</span>

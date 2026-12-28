@@ -7,7 +7,7 @@ import { SeedlingScene } from "@/components/seedling/SeedlingScene";
 const lostLetters = ["4", "0", "4"];
 const links = [
   { href: "/how-we-teach", label: "How we teach" },
-  { href: "/#pricing", label: "Pricing" },
+  { href: "/tutoring", label: "Tutoring prices" },
   { href: "/about", label: "About Goldleaf" },
   { href: "/enquire", label: "Enquire" },
 ];

@@ -65,14 +65,23 @@ export default function Privacy() {
         <h2>Why we use families&rsquo; details</h2>
         <ul className="mt-2">
           <li>
-            <strong>To provide your child&rsquo;s place, teach them and take payment.</strong> We need this for our agreement with you.
+            <strong>To provide your child&rsquo;s place, teach them, keep records of sessions and take payment.</strong> We need this for
+            our agreement with you.
           </li>
           <li>
             <strong>To keep children safe,</strong> including who we call and who may collect. This is our legitimate interest, and
             your child&rsquo;s.
           </li>
           <li>
-            <strong>To care for your child&rsquo;s health, food and support needs.</strong> We ask for your explicit consent on the form.
+            <strong>To care for your child&rsquo;s health, food and support needs.</strong> We need this for our agreement with you, and we
+            also ask for your explicit consent on the form.
+          </li>
+          <li>
+            <strong>To get help in an emergency.</strong> This protects your child&rsquo;s life or health.
+          </li>
+          <li>
+            <strong>To act on a worry that a child is at risk of harm.</strong> This is our legitimate interest, under the part of the
+            law that covers protecting children.
           </li>
           <li>
             <strong>To take and use photos, and to include your child in the Faith Moment.</strong> We do this only with your consent.
@@ -104,7 +113,7 @@ export default function Privacy() {
         </ul>
         <p className="mt-2">
           Vercel, Clerk and Resend are based in the United States and may handle details there. Their contracts include the protections
-          UK law asks for when details leave the UK.
+          UK law asks for when details leave the UK. Ask us if you would like to see them.
         </p>
       </div>
       <div>
@@ -115,6 +124,7 @@ export default function Privacy() {
             Health, emergency contact and collection, photo, Faith Moment and All About Me forms, and learning, attendance and message
             records: 1 year after your child leaves
           </li>
+          <li>Photos and videos of your child: 1 year after your child leaves, or sooner if you withdraw your consent</li>
         </ul>
         <p className="mt-2">We may keep a record for longer if we need it for a safeguarding concern, an accident or a legal claim.</p>
       </div>
@@ -132,7 +142,8 @@ export default function Privacy() {
           object. Email {email}. We will reply within one month. We will tell you if the law means we must keep something.
         </p>
         <p className="mt-2">
-          If you are unhappy with how we handle your details, please tell us so we can put it right. You can also complain to the
+          If you are unhappy with how we handle your details, please tell us so we can put it right. We will acknowledge your complaint
+          within 30 days, look into it and tell you the outcome. You can also complain to the
           Information Commissioner&rsquo;s Office at <a className="link-u" href="https://ico.org.uk/make-a-complaint/">ico.org.uk</a>.
         </p>
         <p className="mt-2">Our <Link className="link-u" href="/terms">Terms and Conditions</Link> cover sessions and fees.</p>

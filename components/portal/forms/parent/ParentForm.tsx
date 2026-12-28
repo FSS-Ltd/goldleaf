@@ -198,7 +198,7 @@ function Editor({
     const onPop = (event: PopStateEvent) => {
       const state: unknown = event.state;
       const next = typeof state === "object" && state && "formStep" in state ? Number(state.formStep) : 0;
-      setStep(Math.min(Math.max(next, 0), last));
+      setStep(hasAgreed(form, latest.current) ? Math.min(Math.max(next, 0), last) : 0);
       setFocus({ path: "heading" });
       void persistRef.current();
     };
@@ -210,7 +210,7 @@ function Editor({
       // Leaving by a portal link does not fire beforeunload, so save on the way out.
       void persistRef.current();
     };
-  }, [last]);
+  }, [form, last]);
 
   const shownStep = useRef(0);
   useEffect(() => {
@@ -249,6 +249,10 @@ function Editor({
   }
 
   function go(next: number, path = "heading") {
+    if (next > 0 && !hasAgreed(form, latest.current)) {
+      setErrors({ agree: "Tick the box to agree before you carry on." });
+      return setFocus({ path: "agree" });
+    }
     if (next !== step) {
       window.history.pushState({ formStep: next }, "");
       setStep(next);
@@ -273,10 +277,6 @@ function Editor({
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (sending || leaving) return;
-    if (step === 0 && !hasAgreed(form, latest.current)) {
-      setErrors({ agree: "Tick the box to agree before you carry on." });
-      return setFocus({ path: "agree" });
-    }
     if (step < last) return go(step + 1);
     // Enter in a field submits too. Focus moves to the button before the fields are locked.
     (event.nativeEvent as SubmitEvent).submitter?.focus();
@@ -478,7 +478,7 @@ function Editor({
         )}
         <div className="flex items-center justify-between gap-3">
           <p role="status" className="text-sm text-[#35594a]">
-            {saveNote({ saving: saveState.status === "saving", unsaved: dirty || saveState.status === "error", savedAt, open })}
+            {saveNote({ saving: saveState.status === "saving", unsaved: dirty || saveState.status === "error", savedAt, open, agreed: hasAgreed(form, values) })}
           </p>
           {open && <button type="button" className={quiet} disabled={busy} onClick={() => void finishLater()}>Save and finish later</button>}
         </div>

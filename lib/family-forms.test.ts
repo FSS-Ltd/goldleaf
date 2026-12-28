@@ -25,6 +25,8 @@ const valid: Record<FormKey, Record<string, unknown>> = {
     sessionType: "Small group (church room)",
     days: ["Mon", "Wed"],
     startDate: "2027-01-04",
+    startRequest: true,
+    monthlyFee: "£433",
   },
   collection: { contacts: [adult, adult], collectors: [adult], password: "bluebell" },
   health: {
@@ -38,7 +40,7 @@ const valid: Record<FormKey, Record<string, unknown>> = {
     firstAidConsent: true,
     emergencyConsent: false,
   },
-  about: { agree: true },
+  about: {},
   photos: Object.fromEntries(photoIds.map((id) => [id, false])),
   faith: { faithMoment: false },
 };
@@ -74,7 +76,7 @@ test("form flags and signature confirmation", () => {
   }
   assert.equal(signatureConfirmation(familyForms.registration), "I have parental responsibility for this child.");
   assert.equal(signatureConfirmation(familyForms.health), null);
-  assert.deepEqual(fieldsOf("about").filter((item) => item.required).map((item) => item.id), ["agree"]);
+  assert.ok(fieldsOf("about").every((item) => !item.required));
 });
 
 test("all seven photo consents exist and are required", () => {
@@ -82,9 +84,9 @@ test("all seven photo consents exist and are required", () => {
   assert.ok(fieldsOf("photos").every((item) => item.kind === "yesno" && item.required));
 });
 
-test("an empty object fails every form", () => {
+test("an empty object fails every form with required fields", () => {
   for (const key of formKeys) {
-    assert.equal(parseSubmission(familyForms[key], {}, today).ok, false, key);
+    assert.equal(parseSubmission(familyForms[key], {}, today).ok, key === "about", key);
   }
 });
 
@@ -95,13 +97,22 @@ test("a full valid example passes for each form, including No consents", () => {
 });
 
 test("health details need agreement first, and nothing is saved without it", () => {
-  for (const key of ["health", "about"] as const) {
-    assert.equal(familyForms[key].sections[0].fields.length, 1, "the agreement is a step of its own");
-    assert.ok(errorsOf(key, { agree: false }).agree);
-    assert.deepEqual(parseDraft(familyForms[key], { ...valid[key], agree: false }), {});
-    assert.deepEqual(parseDraft(familyForms[key], valid[key]), valid[key]);
-  }
-  assert.equal(parseDraft(familyForms.collection, { password: "oak" }).password, "oak");
+  assert.equal(familyForms.health.sections[0].fields.length, 1, "the agreement is a step of its own");
+  assert.ok(errorsOf("health", { agree: false }).agree);
+  assert.deepEqual(parseDraft(familyForms.health, { ...valid.health, agree: false }), {});
+  assert.deepEqual(parseDraft(familyForms.health, valid.health), valid.health);
+});
+
+test("support needs wait for their own tick, and the rest of All About Me does not", () => {
+  const typed = { family: "Gran", support: "Hearing aid" };
+  assert.deepEqual(parseDraft(familyForms.about, typed), { family: "Gran" });
+  assert.deepEqual(parseDraft(familyForms.about, { ...typed, agree: true }), { ...typed, agree: true });
+  assert.ok(!("support" in answersOf("about", typed)));
+  assert.equal(answersOf("about", { ...typed, agree: true }).support, "Hearing aid");
+});
+
+test("registration asks for the fee and an express request to start", () => {
+  assert.deepEqual(Object.keys(errorsOf("registration", { startRequest: false, monthlyFee: "" })), ["startRequest", "monthlyFee"]);
 });
 
 test("hidden answers are dropped and not validated", () => {
@@ -186,10 +197,10 @@ test("displayAnswer gives plain text", () => {
 
 test("signed wording cannot change without a new version", () => {
   const pinned: Record<FormKey, string> = {
-    registration: "2027-01.2:2f84586ab4f3b51d",
+    registration: "2027-01.2:70060481e3d37103",
     collection: "2027-01.2:db2e387b04670411",
-    health: "2027-01.2:a78c5a48b16494ab",
-    about: "2027-01.2:656dba4b42c435af",
+    health: "2027-01.2:e9edd23c0813873d",
+    about: "2027-01.2:ffe22d4d4611354b",
     photos: "2027-01.2:161bf9881c546cc3",
     faith: "2027-01.2:5dca187f486c3560",
   };

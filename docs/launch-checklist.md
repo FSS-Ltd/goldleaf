@@ -12,7 +12,11 @@ Content
 - [ ] Privacy notice approved by the client. Check whether ICO registration is needed.
 - [ ] Family forms: client approval of the families' part of `/privacy` and of `/terms`.
 - [ ] Family forms: the company's registered address and number for the Terms (`content/site.ts`, `legal`). Terms agreed online must give the trader's address.
-- [ ] Family forms: after both of these, open the forms at `/admin/forms`.
+- [ ] Family forms: a contact telephone number for the Terms, if Goldleaf has one.
+- [ ] Family forms: before each child's first session, email the parent the Terms and the agreed fee. The law asks for a copy they can keep.
+- [ ] A short written policy on how Goldleaf handles safeguarding information. The privacy notice relies on a legal condition that needs one.
+- [ ] Check the supplier agreements (Vercel, Clerk, Resend, Neon) apply to the plans in use.
+- [ ] Family forms: once the documents are approved and the address is in place, open the forms at `/admin/forms`.
 - [ ] Give families the holiday closure dates. The Terms say announced closures carry no credit.
 - [ ] Set a yearly reminder to delete records that have passed the periods in the privacy notice. Deletion is manual.
 - [ ] Family forms: wording for families who join after January 2027. Form 1 mentions "Friday 1st January" and "January 2027 fees".

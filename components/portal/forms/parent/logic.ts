@@ -156,7 +156,9 @@ export function errorTarget(form: FormDefinition, key: string): { step: number; 
 }
 
 /** What the button bar says about the draft. */
-export function saveNote({ saving, unsaved, savedAt, open }: { saving: boolean; unsaved: boolean; savedAt: Date | null; open: boolean }): string {
+export function saveNote({ saving, unsaved, savedAt, open, agreed }: { saving: boolean; unsaved: boolean; savedAt: Date | null; open: boolean; agreed: boolean }): string {
+  // The server keeps nothing without the agreement, and clears what it had.
+  if (!agreed) return "Nothing is kept until you agree";
   if (saving) return "Saving…";
   if (unsaved) return "Not saved yet";
   if (savedAt) return `Saved at ${new Intl.DateTimeFormat("en-GB", { timeStyle: "short", timeZone: "Europe/London" }).format(savedAt)}`;

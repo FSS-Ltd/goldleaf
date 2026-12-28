@@ -35,9 +35,10 @@ Everything here is the lead's call unless marked "client".
 | Photo ID ticks belong to one submission, so a new collection list starts unticked | A changed list needs checking again |
 | Collection password is stored readable, admin only, hidden until revealed | The person at the door has to compare it |
 | A typed name plus a tick is recorded as a signature. We make no claim about advanced or qualified e-signatures | Matches what the paper form does |
-| Health and All About Me start with an agreement step, and nothing on them is saved before it is ticked | Health details need explicit consent, and answers save as the parent types, so a tick at the end would come too late |
+| Health starts with an agreement step, and nothing on it is saved before it is ticked. On All About Me only the additional needs question waits for a tick | Health details need explicit consent, and answers save as the parent types, so a tick at the end would come too late. All About Me is mostly not health information, so a compulsory tick there would not be a free choice |
+| Form 1 asks for the monthly fee and for a tick to start on the chosen date | An agreement made online has a 14-day right to cancel, and sessions before then need the parent's express request |
 | The families' privacy notice is part of `/privacy`, and the Terms are at `/terms` | The paper forms already print `goldleaf.education/privacy` |
-| A missed session: another session or a credit if Goldleaf cancels, no credit for holiday closures announced in advance or when the child is away (user, 28 December 2026) | The client's overview left this open |
+| A missed session: another session or a credit if Goldleaf cancels, no credit for holiday closures announced in advance (at least a month, lead) or when the child is away (user, 28 December 2026) | The client's overview left this open |
 | One month's written notice from either side to end a place or change a fee (user, 28 December 2026) | Fees are monthly in advance |
 | Keep registration forms 6 years and the other forms 1 year after a child leaves (user, 28 December 2026). Learning, attendance and message records follow the 1 year rule, and invoices the 6 year rule (lead) | The agreement on fees may be needed later. Health and faith details should go sooner |
 | Parents cannot add children | Admin already does this. Fewer ways to create wrong records |

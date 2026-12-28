@@ -46,7 +46,8 @@ async function Form({ params }: { params: Params }) {
           childId={childId}
           childName={stored.child_name}
           after={afterSending(rows, childId, form)}
-          draftAnswers={stored.draft_answers}
+          // An unticked agreement leaves an empty draft, which must not hide the signed answers.
+          draftAnswers={stored.draft_answers && Object.keys(stored.draft_answers).length ? stored.draft_answers : null}
           draftRevision={stored.draft_revision}
           submittedAnswers={stored.submitted_answers}
           submittedAt={stored.submitted_at}

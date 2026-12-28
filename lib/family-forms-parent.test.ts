@@ -149,8 +149,9 @@ test("only a missing function or grant hides the forms", () => {
 });
 
 test("the bar says what is true about the draft", () => {
-  const base = { saving: false, unsaved: false, savedAt: null, open: true };
+  const base = { saving: false, unsaved: false, savedAt: null, open: true, agreed: true };
   assert.equal(saveNote(base), "Saves as you go");
+  assert.equal(saveNote({ ...base, agreed: false, savedAt: new Date(early) }), "Nothing is kept until you agree");
   assert.equal(saveNote({ ...base, open: false }), "");
   assert.equal(saveNote({ ...base, unsaved: true, savedAt: new Date(early) }), "Not saved yet");
   assert.equal(saveNote({ ...base, saving: true, unsaved: true }), "Saving…");

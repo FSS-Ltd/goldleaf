@@ -43,8 +43,11 @@ export default function Terms() {
           <li>It covers 52 weeks of the year in 12 equal payments, so it stays the same every month</li>
           <li>It is due in advance on the 1st of each month</li>
           <li>Your child&rsquo;s place is confirmed once we receive your first payment</li>
-          <li>The founding rate is £{founding.sessionFee} a session until {founding.endsLabel}, then £{founding.sessionFeeAfter}</li>
-          <li>We give you one month&rsquo;s written notice of any other change to your fee</li>
+          <li>If you have a founding place, your rate is £{founding.sessionFee} a session until {founding.endsLabel}, then £{founding.sessionFeeAfter}</li>
+          <li>
+            We give you at least one month&rsquo;s written notice of any other change to your fee. You can end the place before the new
+            fee starts, and you will not pay it
+          </li>
         </ul>
       </div>
       <div>
@@ -52,8 +55,8 @@ export default function Terms() {
         <ul className="mt-2">
           <li>If we cancel a session, we offer you another session or a credit for it. You choose</li>
           <li>
-            Planned holiday closures that we tell you about in advance, such as Christmas and bank holidays, are already covered by your
-            monthly fee. There is no credit for these
+            Bank holidays, Christmas and other closure dates we give you at least one month ahead are already covered by your monthly
+            fee. There is no credit for these
           </li>
           <li>If your child is away or unwell, the fee still applies</li>
         </ul>
@@ -61,26 +64,28 @@ export default function Terms() {
       <div>
         <h2>Changing your mind in the first 14 days</h2>
         <p className="mt-2">
-          You can cancel for any reason within 14 days of the day after you sign the Registration Form. Email {email} and say that you
-          want to cancel. You do not need to use special wording.
+          You can cancel for any reason up to 14 days after the day we confirm your place. Email {email} and say that you want to
+          cancel. You can use the form at the end of this page, but you do not have to.
         </p>
         <p className="mt-2">
-          If the start date you give is within those 14 days, you are asking us to start then. You can still cancel, and you pay only for
-          the sessions we provided before you told us. We refund the rest within 14 days, in the way you paid.
+          On the Registration Form you ask us to start on your chosen date, even if it falls within those 14 days. You can still cancel,
+          and you pay only for the sessions we provided before you told us. We refund the rest within 14 days, in the way you paid.
         </p>
       </div>
       <div>
         <h2>Ending your child&rsquo;s place</h2>
         <p className="mt-2">
           You or we can end the place with one month&rsquo;s written notice. Email counts. Fees are due until the notice ends, and we
-          refund anything you have paid for after that date.
+          refund anything you have paid for after that date, and any unused credit.
         </p>
       </div>
       <div>
         <h2>Collection</h2>
         <ul className="mt-2">
-          <li>We release your child only to the adults named on your collection form</li>
-          <li>If someone else needs to collect, tell us first and give them your collection password</li>
+          <li>
+            We release your child only to the adults named on your collection form, or to someone you have told us about first who gives
+            your collection password
+          </li>
           <li>Please collect promptly. If you are running late, call or message us as soon as you can</li>
         </ul>
       </div>
@@ -101,6 +106,19 @@ export default function Terms() {
           Email {email} and we will do our best to put it right. Nothing in these terms takes away your legal rights. The law of England
           and Wales applies.
         </p>
+      </div>
+      <div>
+        <h2>Cancellation form</h2>
+        <p className="mt-2">Fill this in and send it to us only if you want to cancel in the first 14 days.</p>
+        <div className="mt-3 grid max-w-[65ch] gap-2 border-l-4 border-line pl-4">
+          <p>To {legal.name}{legal.address && `, ${legal.address}`}, {site.contactEmail}:</p>
+          <p>I/We give notice that I/we cancel my/our contract for the supply of tutoring sessions.</p>
+          <p>Ordered on:</p>
+          <p>Name of parent or carer:</p>
+          <p>Address of parent or carer:</p>
+          <p>Signature (only if you send this on paper):</p>
+          <p>Date:</p>
+        </div>
       </div>
     </LegalPage>
   );

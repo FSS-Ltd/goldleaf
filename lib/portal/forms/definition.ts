@@ -60,13 +60,13 @@ const photo = (id: string, label: string): SimpleField => ({
   id, kind: "yesno", label, required: true, error: "Choose Yes or No",
 });
 
-const about = (id: string, label: string): SimpleField => ({ id, kind: "longtext", label });
+const about = (id: string, label: string, showIf?: SimpleField["showIf"]): SimpleField => ({ id, kind: "longtext", label, ...(showIf && { showIf }) });
 
 /** Health details need the parent's explicit agreement before any are saved, so this is its own first step. */
 const agreement = (label: string): FormDefinition["sections"][number] => ({
   id: "agreement",
   title: "Before you start",
-  intro: "We need your agreement before you give us any health details. You can withdraw it at any time by emailing us.",
+  intro: "We need your agreement before you give us any health details. You can withdraw it at any time by emailing us. If you would rather not agree, email us and we will talk it through.",
   fields: [{ id: "agree", kind: "tick", label, required: true, error: "Tick the box to agree before you carry on" }],
 });
 
@@ -137,7 +137,8 @@ export const familyForms: Record<FormKey, FormDefinition> = {
           { id: "sessionType", kind: "choice", label: "Session type", options: ["Small group (church room)", "One to one at church", "One to one at home"], required: true, error: "Choose a session type" },
           { id: "days", kind: "choices", label: "Days", options: ["Mon", "Tue", "Wed", "Thu", "Fri"], required: true, error: "Choose at least one day" },
           { id: "startDate", kind: "date", label: "Start date", required: true, error: "Enter a start date" },
-          { id: "monthlyFee", kind: "text", label: "Monthly fee", hint: "The amount agreed with Goldleaf." },
+          { id: "startRequest", kind: "tick", label: "Please start on this date, even if it is within 14 days of confirming the place. If I cancel in those 14 days, I will pay for the sessions already provided.", required: true, error: "Tick the box to ask us to start on this date" },
+          { id: "monthlyFee", kind: "text", label: "Monthly fee", hint: "The amount agreed with Goldleaf.", required: true, error: "Enter the monthly fee you agreed with Goldleaf" },
         ],
       },
     ],
@@ -253,7 +254,6 @@ export const familyForms: Record<FormKey, FormDefinition> = {
     intro: "This helps me get to know your child before we meet, so they feel at home from the very first session. Write as much or as little as you like.",
     optional: false,
     sections: [
-      agreement("I agree to Goldleaf using any health or support needs on this form to teach and care for my child, as the privacy notice explains."),
       {
         id: "family",
         title: "My family",
@@ -292,7 +292,8 @@ export const familyForms: Record<FormKey, FormDefinition> = {
         title: "Learning",
         fields: [
           about("canDo", "Things I can already do (e.g. counting, colours, letters, drawing, dressing myself)"),
-          about("support", "Any additional needs or support (e.g. speech, hearing, sight, SEND, any professionals involved)"),
+          { id: "agree", kind: "tick", label: "I agree to Goldleaf using the support and health needs I give here to teach and care for my child, as the privacy notice explains.", hint: "Optional. Tick this only if you want to tell us about additional needs or support." },
+          about("support", "Any additional needs or support (e.g. speech, hearing, sight, SEND, any professionals involved)", { field: "agree", equals: true }),
           about("hopes", "What would you most love your child to get from Goldleaf?"),
         ],
       },

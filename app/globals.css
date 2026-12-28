@@ -28,6 +28,10 @@ html {
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
 }
+/* Keeps keyboard focus clear of the portal's phone tab bar. */
+@media (max-width: 767px) {
+  html:has(nav[data-portal-tabs]) { scroll-padding-bottom: 6rem; }
+}
 
 body {
   background: var(--color-paper);

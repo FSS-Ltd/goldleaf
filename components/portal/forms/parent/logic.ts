@@ -83,6 +83,8 @@ export function createSaveQueue(start: Answers, startRevision: string) {
   return {
     revision: () => revision,
     pending: () => unconfirmed !== null,
+    /** Whether the server is known to hold exactly these answers. */
+    holds: (answers: Answers) => unconfirmed === null && JSON.stringify(answers) === saved,
     settled: () => tail,
     finish: () => { finished = true; },
     flush: (...args: Parameters<typeof run>) => (tail = tail.then(() => run(...args))),
@@ -148,4 +150,33 @@ export function errorTarget(form: FormDefinition, key: string): { step: number; 
   const id = key.split(".")[0];
   const step = form.sections.findIndex((section) => section.fields.some((field) => field.id === id));
   return { step: step === -1 ? form.sections.length : step, path: key };
+}
+
+/** What the button bar says about the draft. */
+export function saveNote({ saving, unsaved, savedAt, open }: { saving: boolean; unsaved: boolean; savedAt: Date | null; open: boolean }): string {
+  if (saving) return "Saving…";
+  if (unsaved) return "Not saved yet";
+  if (savedAt) return `Saved at ${new Intl.DateTimeFormat("en-GB", { timeStyle: "short", timeZone: "Europe/London" }).format(savedAt)}`;
+  return open ? "Saves as you go" : "";
+}
+
+type ChildForm = Dates & { child_id: string; form: FormKey };
+
+/** The one thing to do next on the list: a saved draft first, then the first required form nobody has returned. */
+export function nextAction<Row extends ChildForm>(rows: Row[]): Row | null {
+  const ordered = [...new Set(rows.map((row) => row.child_id))].flatMap((id) =>
+    formKeys.flatMap((form) => rows.filter((row) => row.child_id === id && row.form === form)));
+  return ordered.find((row) => row.draft_updated_at)
+    ?? ordered.find((row) => !familyForms[row.form].optional && !row.family_submitted_at)
+    ?? null;
+}
+
+export type AfterSending = { next: FormKey | null; left: number; faith: boolean };
+
+/** What to offer after sending a form. null when the list is unknown, so nothing is claimed about it. */
+export function afterSending(rows: ChildForm[], childId: string, sent: FormKey): AfterSending | null {
+  const open = rows.filter((row) => row.child_id === childId && row.form !== sent && !row.family_submitted_at).map((row) => row.form);
+  if (!rows.some((row) => row.child_id === childId)) return null;
+  const required = formKeys.filter((key) => open.includes(key) && !familyForms[key].optional);
+  return { next: required[0] ?? null, left: required.length, faith: open.includes("faith") };
 }

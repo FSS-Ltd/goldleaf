@@ -155,7 +155,7 @@ export async function PortalShell({
   ];
   const current = links.find((link) => link.section === section);
   return (
-    <div className="min-h-screen bg-[#fef8f3] text-[#06451d] md:pl-[232px]">
+    <div className="group/shell min-h-screen bg-[#fef8f3] text-[#06451d] md:pl-[232px]">
       <PortalSessionGuard userId={userId} />
       {live && <PortalLiveUpdates role={role} />}
       <a
@@ -203,7 +203,7 @@ export async function PortalShell({
       <header className="flex h-16 items-center justify-between gap-3 border-b border-[#e3d7c3] px-5 md:px-10">
         <a
           href={current?.href ?? home}
-          className="min-w-0 truncate font-display text-xl md:text-sm"
+          className="min-h-11 min-w-11 content-center truncate font-display text-xl md:text-sm"
         >
           {role === "parent" && section === "home" ? (
             <>
@@ -232,13 +232,15 @@ export async function PortalShell({
       </header>
       <main
         id="main"
-        className="mx-auto max-w-7xl px-5 py-9 pb-28 md:px-10 md:pb-10"
+        className="mx-auto max-w-7xl px-5 py-9 pb-28 max-md:group-has-[[data-editing]]/shell:pt-3 max-md:group-has-[[data-editing]]/shell:pb-0 md:px-10 md:pb-10"
       >
         {children}
       </main>
+      {/* A form being filled in takes the whole phone screen; "All forms" is the way out. */}
       <nav
         aria-label="Portal"
-        className="fixed inset-x-0 bottom-0 z-20 border-t border-[#e3d7c3] bg-[#f8f3ee] px-2 py-2 md:hidden"
+        data-portal-tabs
+        className="fixed inset-x-0 bottom-0 z-20 border-t border-[#e3d7c3] bg-[#f8f3ee] px-2 py-2 group-has-[[data-editing]]/shell:hidden md:hidden"
       >
         <div className="flex gap-1">
           {links

@@ -1,19 +1,22 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, type FocusEvent, type FormEvent } from "react";
 import type { Answers } from "../../../../lib/portal/forms/answers";
-import { signatureConfirmation, type FormDefinition } from "../../../../lib/portal/forms/definition";
-import { AnswerSections, Notes } from "./Answers";
+import { familyForms, signatureConfirmation, type FormDefinition } from "../../../../lib/portal/forms/definition";
+import { AnswerSections, changeHere, Notes } from "./Answers";
 import { control, ErrorText, RowsInput, secondary, SimpleInput } from "./Field";
 import {
-  canChange, createSaveQueue, errorSummary, errorTarget, failureMessages, formatDate, initialValues, needsReload, visibleFields,
-  type SaveResult, type SaveState, type SignInput, type SignResult,
+  canChange, createSaveQueue, errorSummary, errorTarget, failureMessages, formatDate, initialValues, needsReload, saveNote, visibleFields,
+  type AfterSending, type SaveResult, type SaveState, type SignInput, type SignResult,
 } from "./logic";
 
 export type ParentFormProps = {
   form: FormDefinition;
+  childId: string;
   childName: string;
+  after: AfterSending | null;
   draftAnswers: Answers | null;
   draftRevision: string;
   submittedAnswers: Answers | null;
@@ -30,13 +33,39 @@ const primary =
   "inline-flex min-h-12 flex-1 items-center justify-center rounded-lg bg-[#06451d] px-5 py-3 text-base font-medium text-white";
 const allForms = <Link href="/parent/forms" prefetch={false} className="inline-flex min-h-12 items-center text-base underline underline-offset-4">All forms</Link>;
 
-function Header({ form, childName }: { form: FormDefinition; childName: string }) {
+const quiet = "min-h-11 shrink-0 text-sm font-medium underline underline-offset-4";
+
+function Header({ form, childName, slim = false }: { form: FormDefinition; childName: string; slim?: boolean }) {
+  // After the first step the screen belongs to the fields.
+  if (slim) {
+    return <h1 className="!font-sans !text-sm !leading-snug !tracking-normal text-[#35594a] [overflow-wrap:anywhere]">Form {form.number} of 6 · {form.title} · {childName}</h1>;
+  }
   return (
     <header className="rounded-[14px] border-b-4 border-[#c9971c] bg-[#06451d] p-5 text-white">
       <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#ecd081]">Form {form.number} of 6</p>
       <h1 className="mt-1 !text-[clamp(2rem,4vw,2.6rem)]">{form.title}</h1>
       <p className="mt-1 text-base [overflow-wrap:anywhere]">For {childName}</p>
     </header>
+  );
+}
+
+/** Where to go once a form is sent, so the thank-you is not the end of the road. */
+function WhatNext({ after, childId, childName }: { after: AfterSending; childId: string; childName: string }) {
+  const href = (key: string) => `/parent/forms/${childId}/${key}`;
+  return (
+    <div className="space-y-2">
+      {after.next ? (
+        <>
+          <Link href={href(after.next)} prefetch={false} className={`${primary} w-full text-center`}>Next: {familyForms[after.next].title}</Link>
+          <p className="text-base">{after.left} {after.left === 1 ? "form" : "forms"} left for {childName}</p>
+        </>
+      ) : (
+        <>
+          <p className="text-base">All five forms are returned for {childName}.</p>
+          {after.faith && <Link href={href("faith")} prefetch={false} className="inline-flex min-h-12 items-center text-base underline underline-offset-4">Faith Moment is optional. View the form</Link>}
+        </>
+      )}
+    </div>
   );
 }
 
@@ -68,9 +97,11 @@ export function ParentForm(props: ParentFormProps) {
       ) : props.familySubmittedAt ? (
         <p className="text-base">Returned by another parent on {formatDate(props.familySubmittedAt)}.</p>
       ) : null}
+      {justSent && open && props.after && <WhatNext after={props.after} childId={props.childId} childName={childName} />}
       {!open && !submittedAt && !justSent && <p className="text-base">Forms are closed at the moment, so there is nothing to fill in here.</p>}
       {submittedAt && props.submittedAnswers && (
         <>
+          <h2 className="!text-2xl">Your answers</h2>
           <AnswerSections form={form} values={props.submittedAnswers} />
           <Notes form={form} />
           {changeable && (
@@ -89,6 +120,7 @@ function Editor({
   open, privacyUrl, termsUrl, save, sign, onSent, focusHeading,
 }: ParentFormProps & { onSent: () => void; focusHeading: boolean }) {
   const uid = useId();
+  const router = useRouter();
   // While closed there are no drafts to save, so a permitted change starts from what was signed.
   const [start] = useState(() => initialValues(form, (open ? draftAnswers : null) ?? submittedAnswers, childName));
   const [values, setValues] = useState(start);
@@ -100,6 +132,10 @@ function Editor({
   const [signError, setSignError] = useState("");
   const [reload, setReload] = useState(false);
   const [sending, setSending] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+  const [savedAt, setSavedAt] = useState<Date | null>(null);
+  /** Set by an error link or a Change link, to offer the way straight back. */
+  const [returning, setReturning] = useState(false);
   const [signedName, setSignedName] = useState("");
   const [confirmed, setConfirmed] = useState(false);
   const [parentalConfirmed, setParentalConfirmed] = useState(false);
@@ -119,7 +155,16 @@ function Editor({
     return queue.flush(() => latest.current, save, (state, json) => {
       setSaveState(state);
       setSavedJson(json);
+      if (state.status === "saved") setSavedAt(new Date());
     });
+  }
+
+  async function finishLater() {
+    setLeaving(true);
+    await persist();
+    setLeaving(false);
+    // Stay unless the server has what is on screen; the bar already says why.
+    if (queue.holds(latest.current)) router.push("/parent/forms");
   }
 
   const persistRef = useRef(persist);
@@ -153,6 +198,13 @@ function Editor({
   useEffect(() => {
     window.history.replaceState({ ...window.history.state, formStep: 0 }, "");
   }, []);
+
+  // Saves once typing pauses, so a long step is not lost with the tab.
+  useEffect(() => {
+    if (!dirty) return;
+    const pause = setTimeout(() => void persistRef.current(), 2000);
+    return () => clearTimeout(pause);
+  }, [dirty, values]);
 
   useEffect(() => {
     if (!dirty) return;
@@ -197,8 +249,8 @@ function Editor({
 
   async function submit(event: FormEvent) {
     event.preventDefault();
+    if (sending || leaving) return;
     if (step < last) return go(step + 1);
-    if (sending) return;
     // Enter in a field submits too. Focus moves to the button before the fields are locked.
     (event.nativeEvent as SubmitEvent).submitter?.focus();
     setSending(true);
@@ -243,13 +295,15 @@ function Editor({
   const section = step < last ? form.sections[step] : null;
   const problems = Object.entries(errors);
   const action = form.signature ? "Sign and send" : "Send";
+  const busy = sending || leaving;
+  if (returning && !section) setReturning(false);
 
   return (
-    <form noValidate onSubmit={submit} onFocus={reveal} className="mx-auto max-w-[42rem] space-y-5">
+    <form data-editing noValidate onSubmit={submit} onFocus={reveal} className="mx-auto max-w-[42rem] space-y-5">
       {/* Everything above the buttons is locked while sending, so what is shown is what was sent. */}
-      <fieldset disabled={sending} className="min-w-0 space-y-5">
+      <fieldset disabled={busy} className="min-w-0 space-y-5">
         {allForms}
-        <Header form={form} childName={childName} />
+        <Header form={form} childName={childName} slim={step > 0} />
         {!open && (
           <p className="rounded-[14px] border border-[#e3d7c3] bg-[#f6eee2] p-4 text-base">
             {canChange(form.key, open, submittedAt !== null)
@@ -269,6 +323,7 @@ function Editor({
           </div>
         </div>
         {step === 0 && form.intro && <p className="text-base">{form.intro}</p>}
+        {step === 0 && form.key === "photos" && changeHere}
         <h2 id={`${uid}-heading`} tabIndex={-1} className="scroll-mt-24 !text-2xl">{section?.title ?? "Check and sign"}</h2>
         {section ? (
           <div key={section.id} className="space-y-5">
@@ -314,6 +369,7 @@ function Editor({
                           onClick={(event) => {
                             event.preventDefault();
                             const target = errorTarget(form, key);
+                            setReturning(true);
                             go(target.step, target.path);
                           }}
                         >
@@ -326,7 +382,7 @@ function Editor({
               </div>
             )}
             <p className="text-base">Read through your answers before you send them.</p>
-            <AnswerSections form={form} values={values} onChange={go} />
+            <AnswerSections form={form} values={values} onChange={(index) => { setReturning(true); go(index); }} />
             <Notes form={form} />
             {(privacyUrl || termsUrl) && (
               <p className="flex flex-wrap gap-x-5 text-base">
@@ -378,7 +434,8 @@ function Editor({
           </>
         )}
       </fieldset>
-      <div ref={bar} className="sticky bottom-[calc(4.1rem+env(safe-area-inset-bottom))] z-10 -mx-5 border-t border-[#e3d7c3] bg-[#fef8f3] px-5 py-3 md:bottom-0 md:mx-0 md:px-0 md:pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+      {/* Not sticky on short screens (zoom, open keyboard), where it would take most of the view. */}
+      <div ref={bar} className="sticky bottom-0 z-10 -mx-5 border-t border-[#e3d7c3] bg-[#fef8f3] px-5 pt-1 pb-[calc(0.75rem+env(safe-area-inset-bottom))] md:mx-0 md:px-0 [@media(max-height:560px)]:static">
         {saveState.status === "error" && (
           <div role="alert" className="mb-2 text-sm font-medium text-[#a1231b]">
             <p>{saveState.message}</p>
@@ -389,11 +446,16 @@ function Editor({
             )}
           </div>
         )}
-        <p role="status" className="text-sm text-[#35594a]">
-          {saveState.status === "saving" ? "Saving…" : saveState.status === "saved" && !dirty ? "Draft saved" : ""}
-        </p>
+        <div className="flex items-center justify-between gap-3">
+          <p role="status" className="text-sm text-[#35594a]">
+            {saveNote({ saving: saveState.status === "saving", unsaved: dirty || saveState.status === "error", savedAt, open })}
+          </p>
+          {open && <button type="button" className={quiet} disabled={busy} onClick={() => void finishLater()}>Save and finish later</button>}
+        </div>
         <div className="flex gap-3">
-          {step > 0 && <button type="button" className={secondary} disabled={sending} onClick={back}>Back</button>}
+          {returning && section
+            ? <button type="button" className={secondary} disabled={busy} onClick={() => go(last)}>Back to check and sign</button>
+            : step > 0 && <button type="button" className={secondary} disabled={busy} onClick={back}>Back</button>}
           {/* Distinct keys stop a click on Continue from turning into a click on send. */}
           {section
             ? <button key="continue" type="submit" className={primary}>Continue</button>

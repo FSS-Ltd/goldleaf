@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  canChange, createSaveQueue, displayRows, errorSummary, errorTarget, formsMissing, formStatus, initialValues, isSignedName,
+  afterSending, canChange, createSaveQueue, nextAction, saveNote, displayRows, errorSummary, errorTarget, formsMissing, formStatus, initialValues, isSignedName,
   requiredFormCount, returnedCount, type SaveResult,
 } from "../components/portal/forms/parent/logic";
 import { familyForms, formKeys } from "./portal/forms/definition";
@@ -146,4 +146,54 @@ test("only a missing function or grant hides the forms", () => {
   assert.equal(formsMissing({ code: "42501", message: "not an active parent" }), false);
   assert.equal(formsMissing({ code: "08006" }), false);
   assert.equal(formsMissing(new Error("fetch failed")), false);
+});
+
+test("the bar says what is true about the draft", () => {
+  const base = { saving: false, unsaved: false, savedAt: null, open: true };
+  assert.equal(saveNote(base), "Saves as you go");
+  assert.equal(saveNote({ ...base, open: false }), "");
+  assert.equal(saveNote({ ...base, unsaved: true, savedAt: new Date(early) }), "Not saved yet");
+  assert.equal(saveNote({ ...base, saving: true, unsaved: true }), "Saving…");
+  assert.equal(saveNote({ ...base, savedAt: new Date("2026-07-01T13:32:00Z") }), "Saved at 14:32");
+});
+
+test("leaving is only safe when the server holds what is on screen", async () => {
+  const { state, save } = server();
+  const queue = createSaveQueue({}, "4");
+  state.drop = "after";
+  await queue.flush(() => ({ a: "1" }), save, report);
+  assert.equal(queue.holds({ a: "1" }), false);
+  assert.equal(queue.holds({}), false);
+  await queue.flush(() => ({ a: "1" }), save, report);
+  assert.equal(queue.holds({ a: "1" }), true);
+  queue.finish();
+  assert.equal(queue.holds({ a: "2" }), false);
+});
+
+const childRows = (child: string, returned: string[] = [], drafts: string[] = []) =>
+  formKeys.map((form) => ({
+    ...none, child_id: child, form,
+    family_submitted_at: returned.includes(form) ? early : null,
+    draft_updated_at: drafts.includes(form) ? late : null,
+  }));
+
+test("the list offers a draft first, then the first required form not returned", () => {
+  const pick = (rows: ReturnType<typeof childRows>) => {
+    const row = nextAction(rows);
+    return row && `${row.child_id}:${row.form}`;
+  };
+  assert.equal(pick([...childRows("a", ["registration"]), ...childRows("b", [], ["health"])]), "b:health");
+  assert.equal(pick(childRows("a", ["registration"])), "a:collection");
+  assert.equal(pick(childRows("a", formKeys.filter((key) => key !== "faith"))), null);
+  assert.equal(pick([]), null);
+});
+
+test("after sending, offer the next form for that child", () => {
+  const rows = [...childRows("a", ["registration"]), ...childRows("b")];
+  assert.deepEqual(afterSending(rows, "a", "collection"), { next: "health", left: 3, faith: true });
+  assert.deepEqual(afterSending(childRows("a", ["registration", "health", "about"]), "a", "photos"), { next: "collection", left: 1, faith: true });
+  const all = formKeys.filter((key) => key !== "faith");
+  assert.deepEqual(afterSending(childRows("a", all), "a", "photos"), { next: null, left: 0, faith: true });
+  assert.deepEqual(afterSending(childRows("a", [...all, "faith"]), "a", "photos"), { next: null, left: 0, faith: false });
+  assert.equal(afterSending([], "a", "photos"), null);
 });

@@ -3,12 +3,13 @@ import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { z } from "zod";
 import { FormList } from "@/components/portal/forms/parent/FormList";
+import { afterSending } from "@/components/portal/forms/parent/logic";
 import { ParentForm } from "@/components/portal/forms/parent/ParentForm";
 import { PortalLoading } from "@/components/portal/loading/PortalLoading";
 import { PortalShell } from "@/components/portal/PortalShell";
 import { familyForms, formKeys } from "@/lib/portal/forms/definition";
 import { getFormsGate } from "@/lib/portal/forms/gate";
-import { FormError, readParentForm } from "@/lib/portal/forms/parent";
+import { FormError, listParentForms, readParentForm } from "@/lib/portal/forms/parent";
 import { uuid } from "@/lib/portal/learning-schemas";
 import { requireRole } from "@/lib/portal/require-role";
 import { saveDraft, signForm } from "../../actions";
@@ -31,6 +32,8 @@ async function Form({ params }: { params: Params }) {
         throw error;
       })
     : null;
+  // Only for the "what next" offer, so it never stops the form opening.
+  const rows = gate ? await listParentForms().catch(() => []) : [];
   const definition = familyForms[form];
   const actor = { userId: identity.userId, authSessionId: sessionId };
   const target = { childId, form, version: definition.version };
@@ -40,7 +43,9 @@ async function Form({ params }: { params: Params }) {
         <ParentForm
           key={`${identity.userId}:${childId}:${form}`}
           form={definition}
+          childId={childId}
           childName={stored.child_name}
+          after={afterSending(rows, childId, form)}
           draftAnswers={stored.draft_answers}
           draftRevision={stored.draft_revision}
           submittedAnswers={stored.submitted_answers}

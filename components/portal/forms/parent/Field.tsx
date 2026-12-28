@@ -6,11 +6,11 @@ import type { RowsField, SimpleField } from "../../../../lib/portal/forms/defini
 import { displayRows } from "./logic";
 
 export const control =
-  "block w-full min-h-12 rounded-lg border border-[#e3d7c3] bg-white px-4 py-3 text-base text-[#06451d] aria-[invalid=true]:border-[#a1231b]";
+  "block w-full min-h-12 rounded-lg border border-[#8a7a5c] bg-white px-4 py-3 text-base text-[#06451d] aria-[invalid=true]:border-[#a1231b]";
 export const secondary =
   "inline-flex min-h-12 items-center justify-center rounded-lg border border-[#06451d] bg-white px-5 py-3 text-base font-medium";
 const option =
-  "flex min-h-12 cursor-pointer items-center gap-3 rounded-lg border border-[#e3d7c3] bg-white px-4 py-3 text-base has-checked:border-[#06451d] has-checked:bg-[#e5eadc]";
+  "flex min-h-12 cursor-pointer items-center gap-3 rounded-lg border border-[#8a7a5c] bg-white px-4 py-3 text-base has-checked:border-[#06451d] has-checked:bg-[#e5eadc]";
 const box = "size-5 shrink-0 accent-[#06451d]";
 
 // Matches the server's limits, so a draft is never refused for length.

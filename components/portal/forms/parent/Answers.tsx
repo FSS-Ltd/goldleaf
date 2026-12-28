@@ -39,6 +39,9 @@ export function AnswerSections({
   ));
 }
 
+/** Goldleaf's wording asks for changes in writing, so say that this page works too. */
+export const changeHere = <p className="text-base">You can also change your answers here at any time.</p>;
+
 export function Notes({ form }: { form: FormDefinition }) {
   if (!form.notes && !form.declaration) return null;
   return (
@@ -47,6 +50,7 @@ export function Notes({ form }: { form: FormDefinition }) {
         <div>
           {form.notesTitle && <h3 className="!text-xl">{form.notesTitle}</h3>}
           {form.notes.map((note) => <p key={note} className="mt-2">{note}</p>)}
+          {form.key === "faith" && <div className="mt-2">{changeHere}</div>}
         </div>
       )}
       {form.declaration && (

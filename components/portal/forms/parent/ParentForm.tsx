@@ -37,16 +37,25 @@ const allForms = <Link href="/parent/forms" prefetch={false} className="inline-f
 const quiet = "min-h-11 shrink-0 text-sm font-medium underline underline-offset-4";
 
 function Header({ form, childName, slim = false }: { form: FormDefinition; childName: string; slim?: boolean }) {
-  // After the first step the screen belongs to the fields.
-  if (slim) {
-    return <h1 className="!font-sans !text-sm !leading-snug !tracking-normal text-[#35594a] [overflow-wrap:anywhere]">Form {form.number} of 6 · {form.title} · {childName}</h1>;
-  }
+  // After the first step, and on short screens from the start, the screen belongs to the fields.
+  // The hidden one of the two is out of the accessibility tree, so there is only ever one heading.
+  const line = (
+    <h1 className={`!font-sans !text-sm !leading-snug !tracking-normal text-[#35594a] [overflow-wrap:anywhere] ${slim ? "" : "hidden [@media(max-height:560px)]:block"}`}>
+      Form {form.number} of 6 · {form.title} · {childName}
+    </h1>
+  );
+  if (slim) return line;
   return (
-    <header className="rounded-[14px] border-b-4 border-[#c9971c] bg-[#06451d] p-5 text-white">
-      <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#ecd081]">Form {form.number} of 6</p>
-      <h1 className="mt-1 !text-[clamp(2rem,4vw,2.6rem)]">{form.title}</h1>
-      <p className="mt-1 text-base [overflow-wrap:anywhere]">For {childName}</p>
-    </header>
+    <>
+      {line}
+      <header className="rounded-[14px] border-b-4 border-[#c9971c] bg-[#06451d] px-4 py-3 text-white md:p-5 [@media(max-height:560px)]:hidden">
+        <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#ecd081] [overflow-wrap:anywhere]">
+          Form {form.number} of 6<span className="md:hidden"> · {childName}</span>
+        </p>
+        <h1 className="mt-1 !text-2xl md:!text-[clamp(2rem,4vw,2.6rem)]">{form.title}</h1>
+        <p className="mt-1 text-base [overflow-wrap:anywhere] max-md:hidden">For {childName}</p>
+      </header>
+    </>
   );
 }
 
@@ -416,9 +425,9 @@ function Editor({
                   />
                   <ErrorText id={`${uid}-signedName-error`} message={errors.signedName} />
                 </div>
-                <div className="flex items-end justify-between gap-3 border-b-2 border-[#06451d] pb-1">
-                  <p className="min-h-10 min-w-0 font-display text-xl sm:text-2xl [overflow-wrap:anywhere]">{signedName.trim()}</p>
-                  <p className="shrink-0 text-xs sm:text-sm">{formatDate(new Date())}</p>
+                <div>
+                  <p className="min-h-10 border-b-2 border-[#06451d] pb-1 font-display text-xl sm:text-2xl [overflow-wrap:anywhere]">{signedName.trim()}</p>
+                  <p className="mt-1 text-right text-xs sm:text-sm">{formatDate(new Date())}</p>
                 </div>
                 <SimpleInput
                   field={{ id: "confirmed", kind: "tick", label: form.declaration ? "I have checked my answers and I agree to the declaration." : "I have checked my answers and they are correct." }}

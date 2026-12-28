@@ -6,7 +6,7 @@ import type { RowsField, SimpleField } from "../../../../lib/portal/forms/defini
 import { displayRows } from "./logic";
 
 export const control =
-  "block w-full min-h-12 rounded-lg border border-[#8a7a5c] bg-white px-4 py-3 text-base text-[#06451d] aria-[invalid=true]:border-[#a1231b]";
+  "block w-full min-h-12 rounded-lg border border-[#8a7a5c] bg-white px-3 py-3 text-base text-[#06451d] sm:px-4 aria-[invalid=true]:border-[#a1231b]";
 export const secondary =
   "inline-flex min-h-12 items-center justify-center rounded-lg border border-[#06451d] bg-white px-5 py-3 text-base font-medium";
 const option =

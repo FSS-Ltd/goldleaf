@@ -196,3 +196,14 @@ export function formsDueLine(due: string, now: Date, left: number, children: num
   const part = Object.fromEntries(day.formatToParts(new Date(`${due}T12:00:00Z`)).map(({ type, value }) => [type, value]));
   return `Please return the five forms${children > 1 ? " for each child" : ""} by ${part.weekday} ${part.day} ${part.month}.`;
 }
+
+/** The home card's count. With more than one child it is said per child, so it is clear whose forms are left. */
+export function toReturn(rows: (Dates & { child_id: string; child_name: string; form: FormKey })[]): string {
+  if (requiredLeft(rows) === 0) return "All forms returned.";
+  const children = [...new Set(rows.map((row) => row.child_id))].map((id) => {
+    const own = rows.filter((row) => row.child_id === id);
+    return { name: own[0].child_name, left: requiredFormCount - returnedCount(own) };
+  });
+  if (children.length === 1) return `${children[0].left} ${children[0].left === 1 ? "form" : "forms"} still to return.`;
+  return children.map(({ name, left }) => `${name}: ${left ? `${left} to return` : "all returned"}.`).join(" ");
+}

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  afterSending, canChange, createSaveQueue, formsDueLine, requiredLeft, nextAction, saveNote, displayRows, errorSummary, errorTarget, formsMissing, formStatus, initialValues, isSignedName,
+  afterSending, canChange, createSaveQueue, formsDueLine, requiredLeft, toReturn, nextAction, saveNote, displayRows, errorSummary, errorTarget, formsMissing, formStatus, initialValues, isSignedName,
   requiredFormCount, returnedCount, type SaveResult,
 } from "../components/portal/forms/parent/logic";
 import { familyForms, formKeys } from "./portal/forms/definition";
@@ -212,4 +212,14 @@ test("the due date shows until that day ends in the UK", () => {
 test("forms left counts required forms for every child", () => {
   assert.equal(requiredLeft([...childRows("a", ["registration", "faith"]), ...childRows("b")]), 9);
   assert.equal(requiredLeft([]), 0);
+});
+
+test("the home card counts per child once there is more than one", () => {
+  const named = (name: string, returned: string[] = []) => childRows(name, returned).map((row) => ({ ...row, child_name: name }));
+  const five = formKeys.filter((key) => key !== "faith");
+  assert.equal(toReturn(named("Rosie", ["registration"])), "4 forms still to return.");
+  assert.equal(toReturn(named("Rosie", five.slice(1))), "1 form still to return.");
+  assert.equal(toReturn([...named("Rosie", five.slice(2)), ...named("Samuel", ["registration"])]), "Rosie: 2 to return. Samuel: 4 to return.");
+  assert.equal(toReturn([...named("Rosie", five), ...named("Samuel")]), "Rosie: all returned. Samuel: 5 to return.");
+  assert.equal(toReturn(named("Rosie", five)), "All forms returned.");
 });

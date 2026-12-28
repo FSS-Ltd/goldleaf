@@ -1,7 +1,7 @@
 import { isVisible, type Answers, type Row, type SimpleValue } from "../../../../lib/portal/forms/answers";
 import { familyForms, formKeys, type FormDefinition, type FormKey, type RowsField } from "../../../../lib/portal/forms/definition";
 
-export type FailureReason = "stale" | "closed" | "version" | "access" | "invalid" | "failed";
+export type FailureReason = "stale" | "signed" | "closed" | "version" | "access" | "invalid" | "failed";
 export type SaveResult = { ok: true; revision: string } | { ok: false; reason: FailureReason; message: string };
 export type SignInput = {
   answers: Answers;
@@ -18,12 +18,76 @@ export type SignResult = { ok: true } | { ok: false; reason: FailureReason; mess
 
 export const failureMessages: Record<FailureReason, string> = {
   stale: "This draft was changed in another tab, so we have not saved over it. Your typing stays here until you reload.",
+  signed: "This form has already been signed and sent. Reload to see it, then choose Make a change if you need to.",
   closed: "Forms are closed, so this could not be saved. Your typing is still here.",
   version: "This form has changed, reload to see the new wording.",
   access: "We could not check your access. Sign in again in another tab, then try again. Your typing is still here.",
   invalid: "We could not accept one of these answers. Check them and try again.",
   failed: "We could not reach Goldleaf. Your typing is still here.",
 };
+
+/** Reasons after which nothing more may be written from this page. */
+export const needsReload = (reason: FailureReason) => reason === "stale" || reason === "signed" || reason === "version";
+
+/** True only when the database has not been given the forms yet. Anything else is a real failure. */
+export function formsMissing(error: unknown): boolean {
+  const { code, message } = (error ?? {}) as { code?: unknown; message?: unknown };
+  return code === "42883" || (code === "42501" && typeof message === "string" && message.startsWith("permission denied for function"));
+}
+
+export type SaveState = { status: "idle" | "saving" | "saved" } | { status: "error"; reason: FailureReason; message: string };
+
+/**
+ * Saves run one at a time, so each sends the revision the one before returned.
+ * A save with no clear answer may have landed, so the same answers are sent again before newer ones;
+ * the server then recognises them and returns the revision it stored.
+ */
+export function createSaveQueue(start: Answers, startRevision: string) {
+  let revision = startRevision;
+  let saved = JSON.stringify(start);
+  let unconfirmed: string | null = null;
+  let finished = false;
+  let tail: Promise<FailureReason | null> = Promise.resolve(null);
+
+  async function run(
+    latest: () => Answers,
+    save: (answers: Answers, expectedRevision: string) => Promise<SaveResult>,
+    report: (state: SaveState, saved: string) => void,
+  ): Promise<FailureReason | null> {
+    while (!finished) {
+      const resend = unconfirmed !== null;
+      const json = unconfirmed ?? JSON.stringify(latest());
+      if (!resend && json === saved) break;
+      report({ status: "saving" }, saved);
+      let result: SaveResult;
+      try {
+        result = await save(JSON.parse(json) as Answers, revision);
+      } catch {
+        result = { ok: false, reason: "failed", message: failureMessages.failed };
+      }
+      if (!result.ok) {
+        finished = needsReload(result.reason);
+        unconfirmed = finished || result.reason === "invalid" ? null : json;
+        report({ status: "error", reason: result.reason, message: result.message }, saved);
+        return result.reason;
+      }
+      revision = result.revision;
+      saved = json;
+      unconfirmed = null;
+      report({ status: "saved" }, saved);
+      if (!resend) break;
+    }
+    return null;
+  }
+
+  return {
+    revision: () => revision,
+    pending: () => unconfirmed !== null,
+    settled: () => tail,
+    finish: () => { finished = true; },
+    flush: (...args: Parameters<typeof run>) => (tail = tail.then(() => run(...args))),
+  };
+}
 
 /** A signature needs at least one letter, so spaces, punctuation and invisible characters do not count. */
 export const isSignedName = (name: string) => name.trim().length <= 120 && /\p{L}/u.test(name);

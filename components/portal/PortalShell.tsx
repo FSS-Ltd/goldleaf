@@ -38,12 +38,15 @@ export async function PortalShell({
   memberships,
   children,
   section = "home",
+  live = true,
 }: {
   role: "admin" | "parent" | "staff";
   userId: string;
   memberships: { role: "admin" | "parent" | "staff" }[];
   children: ReactNode;
   section?: Section;
+  /** False on a page where a background refresh could replace what is being typed. */
+  live?: boolean;
 }) {
   const attention = await getMessageAttention(role);
   const admin = role === "admin";
@@ -154,7 +157,7 @@ export async function PortalShell({
   return (
     <div className="min-h-screen bg-[#fef8f3] text-[#06451d] md:pl-[232px]">
       <PortalSessionGuard userId={userId} />
-      <PortalLiveUpdates role={role} />
+      {live && <PortalLiveUpdates role={role} />}
       <a
         href="#main"
         className="fixed left-4 top-4 z-50 -translate-y-24 rounded-lg bg-[#06451d] px-4 py-3 text-white focus:translate-y-0"

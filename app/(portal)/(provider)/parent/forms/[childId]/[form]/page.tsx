@@ -35,7 +35,7 @@ async function Form({ params }: { params: Params }) {
   const actor = { userId: identity.userId, authSessionId: sessionId };
   const target = { childId, form, version: definition.version };
   return (
-    <PortalShell role="parent" userId={identity.userId} memberships={memberships} section="forms">
+    <PortalShell role="parent" userId={identity.userId} memberships={memberships} section="forms" live={false}>
       {gate && stored ? (
         <ParentForm
           key={`${identity.userId}:${childId}:${form}`}

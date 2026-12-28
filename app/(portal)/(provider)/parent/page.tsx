@@ -10,6 +10,7 @@ import {
   SessionCard,
 } from "@/components/portal/parent-home/OverviewCards";
 import { FormsCard } from "@/components/portal/forms/parent/FormsCard";
+import { RefreshOnReturn } from "@/components/portal/forms/parent/RefreshOnReturn";
 import { getFormsGate } from "@/lib/portal/forms/gate";
 import { listParentForms } from "@/lib/portal/forms/parent";
 import { parentChildren } from "@/lib/portal/parent-children";
@@ -31,11 +32,14 @@ async function ParentHome() {
     ),
     listParentLatestLearning(),
     listParentInvoices(),
-    getFormsGate().then(async (gate) =>
-      gate
-        ? { open: gate.open, rows: await listParentForms().catch(() => []) }
-        : null,
-    ),
+    // The home page never fails because of forms.
+    getFormsGate()
+      .then(async (gate) =>
+        gate
+          ? { open: gate.open, rows: await listParentForms().catch(() => []) }
+          : null,
+      )
+      .catch(() => null),
   ]);
   const { next, latest } = selectParentHomeData(
     familySessions.flat(),
@@ -64,6 +68,7 @@ async function ParentHome() {
       userId={identity.userId}
       memberships={memberships}
     >
+      <RefreshOnReturn />
       <h1 className="sr-only">Your family portal</h1>
       {children.length === 0 && (
         <p className="mt-4 text-sm">

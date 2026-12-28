@@ -33,6 +33,16 @@ function refused(error: unknown) {
   return failure(error instanceof FormError ? error.reason : error instanceof z.ZodError ? "invalid" : "failed");
 }
 
+const isParent = (actor: ActionActor) => requireActionActor(actor, "parent").then(() => true, () => false);
+
+/** A stale write with no draft but a submission means an earlier signature landed, not that another tab is typing. */
+async function refusedWrite(error: unknown, childId: string, form: FormKey) {
+  if (!(error instanceof FormError && error.reason === "stale")) throw error;
+  const current = await readParentForm(childId, form);
+  if (!current.draft_answers && current.submitted_at) return failure("signed");
+  throw error;
+}
+
 /** The stored revision when an earlier save landed but its reply was lost, so this is not another tab's work. */
 async function alreadySaved(childId: string, form: FormKey, draft: Answers) {
   const current = await readParentForm(childId, form);
@@ -42,8 +52,8 @@ async function alreadySaved(childId: string, form: FormKey, draft: Answers) {
 }
 
 export async function saveDraft(actor: ActionActor, target: FormTarget, answers: unknown, expectedRevision: string): Promise<SaveResult> {
+  if (!(await isParent(actor))) return failure("access");
   try {
-    await requireActionActor(actor, "parent");
     const { childId, form, version } = targetSchema.parse(target);
     const definition = familyForms[form];
     if (version !== definition.version) return failure("version");
@@ -54,10 +64,10 @@ export async function saveDraft(actor: ActionActor, target: FormTarget, answers:
     } catch (error) {
       if (!(error instanceof FormError && error.reason === "stale")) throw error;
       const landed = await alreadySaved(childId, form, draft);
-      if (!landed) throw error;
+      if (!landed) return await refusedWrite(error, childId, form);
       revision = landed;
     }
-    revalidatePath("/parent/forms");
+    // No revalidatePath here: it would re-render the page being typed into.
     return { ok: true, revision };
   } catch (error) {
     return refused(error);
@@ -65,8 +75,8 @@ export async function saveDraft(actor: ActionActor, target: FormTarget, answers:
 }
 
 export async function signForm(actor: ActionActor, target: FormTarget, input: unknown): Promise<SignResult> {
+  if (!(await isParent(actor))) return failure("access");
   try {
-    await requireActionActor(actor, "parent");
     const { childId, form, version } = targetSchema.parse(target);
     const definition = familyForms[form];
     if (version !== definition.version) return failure("version");
@@ -85,7 +95,11 @@ export async function signForm(actor: ActionActor, target: FormTarget, input: un
     if (!submission.ok || Object.keys(errors).length) {
       return { ok: false, reason: "invalid", message: "Check the answers listed below.", errors };
     }
-    await submitForm({ childId, definition, answers: submission.answers, signedName, expectedRevision: value.expectedRevision, requestId: value.requestId });
+    try {
+      await submitForm({ childId, definition, answers: submission.answers, signedName, expectedRevision: value.expectedRevision, requestId: value.requestId });
+    } catch (error) {
+      return await refusedWrite(error, childId, form);
+    }
     revalidatePath("/parent");
     revalidatePath("/parent/forms");
     revalidatePath(`/parent/forms/${childId}/${form}`);

@@ -7,8 +7,8 @@ import { signatureConfirmation, type FormDefinition } from "../../../../lib/port
 import { AnswerSections, Notes } from "./Answers";
 import { control, ErrorText, RowsInput, secondary, SimpleInput } from "./Field";
 import {
-  canChange, errorSummary, errorTarget, failureMessages, formatDate, initialValues, visibleFields,
-  type SaveResult, type SignInput, type SignResult,
+  canChange, createSaveQueue, errorSummary, errorTarget, failureMessages, formatDate, initialValues, needsReload, visibleFields,
+  type SaveResult, type SaveState, type SignInput, type SignResult,
 } from "./logic";
 
 export type ParentFormProps = {
@@ -27,7 +27,7 @@ export type ParentFormProps = {
 };
 
 const primary =
-  "inline-flex min-h-12 flex-1 items-center justify-center rounded-lg bg-[#06451d] px-5 py-3 text-base font-medium text-white disabled:opacity-60";
+  "inline-flex min-h-12 flex-1 items-center justify-center rounded-lg bg-[#06451d] px-5 py-3 text-base font-medium text-white";
 const allForms = <Link href="/parent/forms" prefetch={false} className="inline-flex min-h-12 items-center text-base underline underline-offset-4">All forms</Link>;
 
 function Header({ form, childName }: { form: FormDefinition; childName: string }) {
@@ -42,14 +42,16 @@ function Header({ form, childName }: { form: FormDefinition; childName: string }
 
 export function ParentForm(props: ParentFormProps) {
   const { form, childName, submittedAt, open } = props;
-  // Decided once. A refresh from elsewhere must not swap away a form being typed into.
-  const [editing, setEditing] = useState(submittedAt === null && open);
-  const [justSent, setJustSent] = useState(false);
+  const [mode, setMode] = useState<"view" | "edit" | "sent">("view");
+  // A first return opens as soon as forms are open, including when this page was kept from before.
+  // Once open it stays open, so a refresh cannot swap away a form being typed into.
+  if (mode === "view" && submittedAt === null && open) setMode("edit");
+  const justSent = mode === "sent";
   const [changing, setChanging] = useState(false);
   const changeable = canChange(form.key, open, submittedAt !== null);
 
-  if (editing) {
-    return <Editor {...props} focusHeading={changing} onSent={() => { setEditing(false); setJustSent(true); window.scrollTo(0, 0); }} />;
+  if (mode === "edit") {
+    return <Editor {...props} focusHeading={changing} onSent={() => { setMode("sent"); window.scrollTo(0, 0); }} />;
   }
 
   const sent = form.signature ? "Signed" : "Sent";
@@ -72,7 +74,7 @@ export function ParentForm(props: ParentFormProps) {
           <AnswerSections form={form} values={props.submittedAnswers} />
           <Notes form={form} />
           {changeable && (
-            <button type="button" className={secondary} onClick={() => { setEditing(true); setChanging(true); setJustSent(false); window.scrollTo(0, 0); }}>
+            <button type="button" className={secondary} onClick={() => { setMode("edit"); setChanging(true); window.scrollTo(0, 0); }}>
               {open && props.draftAnswers ? "Continue your change" : "Make a change"}
             </button>
           )}
@@ -81,8 +83,6 @@ export function ParentForm(props: ParentFormProps) {
     </div>
   );
 }
-
-type SaveState = { status: "idle" | "saving" | "saved" } | { status: "error"; reason: string; message: string };
 
 function Editor({
   form, childName, draftAnswers, draftRevision, submittedAnswers, submittedAt, familySubmittedAt,
@@ -98,16 +98,14 @@ function Editor({
   const [saveState, setSaveState] = useState<SaveState>({ status: "idle" });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [signError, setSignError] = useState("");
+  const [reload, setReload] = useState(false);
   const [sending, setSending] = useState(false);
   const [signedName, setSignedName] = useState("");
   const [confirmed, setConfirmed] = useState(false);
   const [parentalConfirmed, setParentalConfirmed] = useState(false);
 
   const latest = useRef(start);
-  const saved = useRef(savedJson);
-  const revision = useRef(draftRevision);
-  const queue = useRef(Promise.resolve());
-  const finished = useRef(false);
+  const [queue] = useState(() => createSaveQueue(start, draftRevision));
   const attempt = useRef<{ content: string; id: string } | null>(null);
   const bar = useRef<HTMLDivElement>(null);
 
@@ -115,31 +113,13 @@ function Editor({
   const dirty = JSON.stringify(values) !== savedJson;
   const parental = signatureConfirmation(form);
 
-  // Saves run one at a time, so each sends the revision the one before returned.
   function persist() {
-    queue.current = queue.current.then(async () => {
-      if (!open || finished.current) return;
-      const json = JSON.stringify(latest.current);
-      if (json === saved.current) return;
-      setSaveState({ status: "saving" });
-      let result: SaveResult;
-      try {
-        result = await save(latest.current, revision.current);
-      } catch {
-        result = { ok: false, reason: "failed", message: failureMessages.failed };
-      }
-      if (result.ok) {
-        revision.current = result.revision;
-        saved.current = json;
-        setSavedJson(json);
-        setSaveState({ status: "saved" });
-      } else {
-        // Never write over a newer draft.
-        if (result.reason === "stale") finished.current = true;
-        setSaveState({ status: "error", reason: result.reason, message: result.message });
-      }
+    // No drafts while closed, and an earlier failed save must not then stop a consent change being signed.
+    if (!open) return Promise.resolve(null);
+    return queue.flush(() => latest.current, save, (state, json) => {
+      setSaveState(state);
+      setSavedJson(json);
     });
-    return queue.current;
   }
 
   const persistRef = useRef(persist);
@@ -167,6 +147,12 @@ function Editor({
       void persistRef.current();
     };
   }, [last]);
+
+  // A reload keeps the step number in history while the form starts again at the first step.
+  // Spreading keeps what Next stores there.
+  useEffect(() => {
+    window.history.replaceState({ ...window.history.state, formStep: 0 }, "");
+  }, []);
 
   useEffect(() => {
     if (!dirty) return;
@@ -213,23 +199,38 @@ function Editor({
     event.preventDefault();
     if (step < last) return go(step + 1);
     if (sending) return;
+    // Enter in a field submits too. Focus moves to the button before the fields are locked.
+    (event.nativeEvent as SubmitEvent).submitter?.focus();
     setSending(true);
     setSignError("");
-    // A retry must not save first: the first attempt may already have removed the draft.
-    await (attempt.current ? queue.current : persist());
+    setReload(false);
     const content = JSON.stringify([latest.current, signedName.trim()]);
+    // An unchanged retry must not save first: the first attempt may already have removed the draft.
+    const retry = attempt.current?.content === content && !queue.pending();
+    const unsaved = await (retry ? queue.settled() : persist());
+    // Signing over a save that may have landed would look like another tab's work.
+    if (unsaved === "failed" || unsaved === "access") {
+      setSending(false);
+      setSignError(failureMessages[unsaved]);
+      setFocus({ path: "problems" });
+      return;
+    }
     if (attempt.current?.content !== content) attempt.current = { content, id: crypto.randomUUID() };
     let result: SignResult;
     try {
-      result = await sign({ answers: latest.current, expectedRevision: revision.current, requestId: attempt.current.id, signedName, confirmed, parentalConfirmed, privacyUrl, termsUrl });
+      result = await sign({ answers: latest.current, expectedRevision: queue.revision(), requestId: attempt.current.id, signedName, confirmed, parentalConfirmed, privacyUrl, termsUrl });
     } catch {
       result = { ok: false, reason: "failed", message: failureMessages.failed };
     }
     setSending(false);
     if (result.ok) {
-      finished.current = true;
+      queue.finish();
       onSent();
       return;
+    }
+    if (needsReload(result.reason)) {
+      queue.finish();
+      setReload(true);
     }
     setErrors(result.errors ?? {});
     setSignError(result.message);
@@ -245,137 +246,143 @@ function Editor({
 
   return (
     <form noValidate onSubmit={submit} onFocus={reveal} className="mx-auto max-w-[42rem] space-y-5">
-      {allForms}
-      <Header form={form} childName={childName} />
-      {!open && (
-        <p className="rounded-[14px] border border-[#e3d7c3] bg-[#f6eee2] p-4 text-base">
-          Forms are closed, but you can change this choice. The change is not saved until you sign and send it.
-        </p>
-      )}
-      {submittedAt === null && familySubmittedAt && (
-        <p className="rounded-[14px] border border-[#e3d7c3] bg-[#f6eee2] p-4 text-base">
-          Returned by another parent on {formatDate(familySubmittedAt)}. Their answers stay private. You can fill in your own.
-        </p>
-      )}
-      <div>
-        <p className="text-sm font-medium">Step {step + 1} of {last + 1}</p>
-        <div aria-hidden="true" className="mt-2 h-1 rounded-full bg-[#e3d7c3]">
-          <div className="h-1 rounded-full bg-[#c9971c]" style={{ width: `${((step + 1) / (last + 1)) * 100}%` }} />
+      {/* Everything above the buttons is locked while sending, so what is shown is what was sent. */}
+      <fieldset disabled={sending} className="min-w-0 space-y-5">
+        {allForms}
+        <Header form={form} childName={childName} />
+        {!open && (
+          <p className="rounded-[14px] border border-[#e3d7c3] bg-[#f6eee2] p-4 text-base">
+            {canChange(form.key, open, submittedAt !== null)
+              ? "Forms are closed, but you can change this choice. The change is not saved until you sign and send it."
+              : "Forms are now closed. Your typing is still on this page."}
+          </p>
+        )}
+        {submittedAt === null && familySubmittedAt && (
+          <p className="rounded-[14px] border border-[#e3d7c3] bg-[#f6eee2] p-4 text-base">
+            Returned by another parent on {formatDate(familySubmittedAt)}. Their answers stay private. You can fill in your own.
+          </p>
+        )}
+        <div>
+          <p className="text-sm font-medium">Step {step + 1} of {last + 1}</p>
+          <div aria-hidden="true" className="mt-2 h-1 rounded-full bg-[#e3d7c3]">
+            <div className="h-1 rounded-full bg-[#c9971c]" style={{ width: `${((step + 1) / (last + 1)) * 100}%` }} />
+          </div>
         </div>
-      </div>
-      {step === 0 && form.intro && <p className="text-base">{form.intro}</p>}
-      <h2 id={`${uid}-heading`} tabIndex={-1} className="scroll-mt-24 !text-2xl">{section?.title ?? "Check and sign"}</h2>
-      {section ? (
-        <div key={section.id} className="space-y-5">
-          {section.intro && <p className="text-base">{section.intro}</p>}
-          {visibleFields(form, step, values).map((field) =>
-            field.kind === "rows" ? (
-              <RowsInput
-                key={field.id}
-                field={field}
-                value={values[field.id] as Parameters<typeof RowsInput>[0]["value"]}
-                uid={uid}
-                errors={errors}
-                sectionTitle={section.title}
-                onChange={(rows, path) => change(field.id, rows, path)}
-              />
-            ) : (
-              <SimpleInput
-                key={field.id}
-                field={field}
-                path={field.id}
-                value={values[field.id] as Parameters<typeof SimpleInput>[0]["value"]}
-                uid={uid}
-                errors={errors}
-                compact={form.key === "photos"}
-                markOptional={form.key !== "about"}
-                onChange={(value) => change(field.id, value)}
-              />
-            ))}
-        </div>
-      ) : (
-        <>
-          {(signError || problems.length > 0) && (
-            <div id={`${uid}-problems`} role="alert" tabIndex={-1} className="scroll-mt-24 rounded-[14px] border-2 border-[#a1231b] bg-white p-5 text-base">
-              <p className="font-semibold text-[#a1231b]">{signError || "Check the answers listed below."}</p>
-              {problems.length > 0 && (
-                <ul className="mt-2">
-                  {problems.map(([key, message]) => (
-                    <li key={key}>
-                      <a
-                        href={`#${uid}-${key}`}
-                        className="inline-block min-h-11 py-2 underline underline-offset-4"
-                        onClick={(event) => {
-                          event.preventDefault();
-                          const target = errorTarget(form, key);
-                          go(target.step, target.path);
-                        }}
-                      >
-                        {errorSummary(form, key, message)}
-                      </a>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          )}
-          <p className="text-base">Read through your answers before you send them.</p>
-          <AnswerSections form={form} values={values} onChange={go} />
-          <Notes form={form} />
-          {(privacyUrl || termsUrl) && (
-            <p className="flex flex-wrap gap-x-5 text-base">
-              {privacyUrl && <a href={privacyUrl} target="_blank" rel="noreferrer" className="inline-flex min-h-12 items-center underline underline-offset-4">Privacy notice (opens in a new tab)</a>}
-              {termsUrl && <a href={termsUrl} target="_blank" rel="noreferrer" className="inline-flex min-h-12 items-center underline underline-offset-4">Terms and conditions (opens in a new tab)</a>}
-            </p>
-          )}
-          {form.signature && (
-            <div className="space-y-4 rounded-[14px] border border-[#e3d7c3] bg-[#f6eee2] p-5">
-              <div>
-                <label htmlFor={`${uid}-signedName`} className="mb-1 block text-base font-medium">Your full name</label>
-                <p id={`${uid}-signedName-hint`} className="mb-2 text-sm">Typing your name signs this form.</p>
-                <input
-                  id={`${uid}-signedName`}
-                  className={control}
-                  value={signedName}
-                  maxLength={120}
-                  autoComplete="name"
-                  aria-invalid={errors.signedName ? true : undefined}
-                  aria-describedby={`${uid}-signedName-hint${errors.signedName ? ` ${uid}-signedName-error` : ""}`}
-                  onChange={(event) => { setSignedName(event.target.value); clearError("signedName"); }}
-                />
-                <ErrorText id={`${uid}-signedName-error`} message={errors.signedName} />
-              </div>
-              <div className="flex items-end justify-between gap-3 border-b-2 border-[#06451d] pb-1">
-                <p className="min-h-10 min-w-0 font-display text-xl sm:text-2xl [overflow-wrap:anywhere]">{signedName.trim()}</p>
-                <p className="shrink-0 text-xs sm:text-sm">{formatDate(new Date())}</p>
-              </div>
-              <SimpleInput
-                field={{ id: "confirmed", kind: "tick", label: form.declaration ? "I have checked my answers and I agree to the declaration." : "I have checked my answers and they are correct." }}
-                path="confirmed"
-                value={confirmed}
-                uid={uid}
-                errors={errors}
-                onChange={(value) => { setConfirmed(value === true); clearError("confirmed"); }}
-              />
-              {parental && (
-                <SimpleInput
-                  field={{ id: "parentalConfirmed", kind: "tick", label: parental }}
-                  path="parentalConfirmed"
-                  value={parentalConfirmed}
+        {step === 0 && form.intro && <p className="text-base">{form.intro}</p>}
+        <h2 id={`${uid}-heading`} tabIndex={-1} className="scroll-mt-24 !text-2xl">{section?.title ?? "Check and sign"}</h2>
+        {section ? (
+          <div key={section.id} className="space-y-5">
+            {section.intro && <p className="text-base">{section.intro}</p>}
+            {visibleFields(form, step, values).map((field) =>
+              field.kind === "rows" ? (
+                <RowsInput
+                  key={field.id}
+                  field={field}
+                  value={values[field.id] as Parameters<typeof RowsInput>[0]["value"]}
                   uid={uid}
                   errors={errors}
-                  onChange={(value) => { setParentalConfirmed(value === true); clearError("parentalConfirmed"); }}
+                  sectionTitle={section.title}
+                  onChange={(rows, path) => change(field.id, rows, path)}
                 />
-              )}
-            </div>
-          )}
-        </>
-      )}
+              ) : (
+                <SimpleInput
+                  key={field.id}
+                  field={field}
+                  path={field.id}
+                  value={values[field.id] as Parameters<typeof SimpleInput>[0]["value"]}
+                  uid={uid}
+                  errors={errors}
+                  compact={form.key === "photos"}
+                  markOptional={form.key !== "about"}
+                  onChange={(value) => change(field.id, value)}
+                />
+              ))}
+          </div>
+        ) : (
+          <>
+            {(signError || problems.length > 0) && (
+              <div id={`${uid}-problems`} role="alert" tabIndex={-1} className="scroll-mt-24 rounded-[14px] border-2 border-[#a1231b] bg-white p-5 text-base">
+                <p className="font-semibold text-[#a1231b]">{signError || "Check the answers listed below."}</p>
+                {reload && <button type="button" className="min-h-11 underline underline-offset-4" onClick={() => window.location.reload()}>Reload</button>}
+                {problems.length > 0 && (
+                  <ul className="mt-2">
+                    {problems.map(([key, message]) => (
+                      <li key={key}>
+                        <a
+                          href={`#${uid}-${key}`}
+                          className="inline-block min-h-11 py-2 underline underline-offset-4"
+                          onClick={(event) => {
+                            event.preventDefault();
+                            const target = errorTarget(form, key);
+                            go(target.step, target.path);
+                          }}
+                        >
+                          {errorSummary(form, key, message)}
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
+            <p className="text-base">Read through your answers before you send them.</p>
+            <AnswerSections form={form} values={values} onChange={go} />
+            <Notes form={form} />
+            {(privacyUrl || termsUrl) && (
+              <p className="flex flex-wrap gap-x-5 text-base">
+                {privacyUrl && <a href={privacyUrl} target="_blank" rel="noreferrer" className="inline-flex min-h-12 items-center underline underline-offset-4">Privacy notice (opens in a new tab)</a>}
+                {termsUrl && <a href={termsUrl} target="_blank" rel="noreferrer" className="inline-flex min-h-12 items-center underline underline-offset-4">Terms and conditions (opens in a new tab)</a>}
+              </p>
+            )}
+            {form.signature && (
+              <div className="space-y-4 rounded-[14px] border border-[#e3d7c3] bg-[#f6eee2] p-5">
+                <div>
+                  <label htmlFor={`${uid}-signedName`} className="mb-1 block text-base font-medium">Your full name</label>
+                  <p id={`${uid}-signedName-hint`} className="mb-2 text-sm">Typing your name signs this form.</p>
+                  <input
+                    id={`${uid}-signedName`}
+                    className={control}
+                    value={signedName}
+                    maxLength={120}
+                    autoComplete="name"
+                    aria-invalid={errors.signedName ? true : undefined}
+                    aria-describedby={`${uid}-signedName-hint${errors.signedName ? ` ${uid}-signedName-error` : ""}`}
+                    onChange={(event) => { setSignedName(event.target.value); clearError("signedName"); }}
+                  />
+                  <ErrorText id={`${uid}-signedName-error`} message={errors.signedName} />
+                </div>
+                <div className="flex items-end justify-between gap-3 border-b-2 border-[#06451d] pb-1">
+                  <p className="min-h-10 min-w-0 font-display text-xl sm:text-2xl [overflow-wrap:anywhere]">{signedName.trim()}</p>
+                  <p className="shrink-0 text-xs sm:text-sm">{formatDate(new Date())}</p>
+                </div>
+                <SimpleInput
+                  field={{ id: "confirmed", kind: "tick", label: form.declaration ? "I have checked my answers and I agree to the declaration." : "I have checked my answers and they are correct." }}
+                  path="confirmed"
+                  value={confirmed}
+                  uid={uid}
+                  errors={errors}
+                  onChange={(value) => { setConfirmed(value === true); clearError("confirmed"); }}
+                />
+                {parental && (
+                  <SimpleInput
+                    field={{ id: "parentalConfirmed", kind: "tick", label: parental }}
+                    path="parentalConfirmed"
+                    value={parentalConfirmed}
+                    uid={uid}
+                    errors={errors}
+                    onChange={(value) => { setParentalConfirmed(value === true); clearError("parentalConfirmed"); }}
+                  />
+                )}
+              </div>
+            )}
+          </>
+        )}
+      </fieldset>
       <div ref={bar} className="sticky bottom-[calc(4.1rem+env(safe-area-inset-bottom))] z-10 -mx-5 border-t border-[#e3d7c3] bg-[#fef8f3] px-5 py-3 md:bottom-0 md:mx-0 md:px-0 md:pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
         {saveState.status === "error" && (
           <div role="alert" className="mb-2 text-sm font-medium text-[#a1231b]">
             <p>{saveState.message}</p>
-            {saveState.reason === "stale" || saveState.reason === "version" ? (
+            {needsReload(saveState.reason) ? (
               <button type="button" className="min-h-11 underline underline-offset-4" onClick={() => window.location.reload()}>Reload</button>
             ) : (
               <button type="button" className="min-h-11 underline underline-offset-4" onClick={() => void persist()}>Try again</button>
@@ -386,11 +393,11 @@ function Editor({
           {saveState.status === "saving" ? "Saving…" : saveState.status === "saved" && !dirty ? "Draft saved" : ""}
         </p>
         <div className="flex gap-3">
-          {step > 0 && <button type="button" className={secondary} onClick={back}>Back</button>}
+          {step > 0 && <button type="button" className={secondary} disabled={sending} onClick={back}>Back</button>}
           {/* Distinct keys stop a click on Continue from turning into a click on send. */}
           {section
             ? <button key="continue" type="submit" className={primary}>Continue</button>
-            : <button key="send" type="submit" className={primary} disabled={sending}>{sending ? "Sending…" : action}</button>}
+            : <button key="send" type="submit" className={`${primary}${sending ? " opacity-60" : ""}`} aria-disabled={sending}>{sending ? "Sending…" : action}</button>}
         </div>
       </div>
     </form>

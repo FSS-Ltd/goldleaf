@@ -28,6 +28,7 @@ const valid: Record<FormKey, Record<string, unknown>> = {
   },
   collection: { contacts: [adult, adult], collectors: [adult], password: "bluebell" },
   health: {
+    agree: true,
     hasAllergies: false,
     immunisations: "Prefer not to say",
     toileting: "Toilet training",
@@ -37,7 +38,7 @@ const valid: Record<FormKey, Record<string, unknown>> = {
     firstAidConsent: true,
     emergencyConsent: false,
   },
-  about: {},
+  about: { agree: true },
   photos: Object.fromEntries(photoIds.map((id) => [id, false])),
   faith: { faithMoment: false },
 };
@@ -73,7 +74,7 @@ test("form flags and signature confirmation", () => {
   }
   assert.equal(signatureConfirmation(familyForms.registration), "I have parental responsibility for this child.");
   assert.equal(signatureConfirmation(familyForms.health), null);
-  assert.ok(fieldsOf("about").every((item) => !item.required));
+  assert.deepEqual(fieldsOf("about").filter((item) => item.required).map((item) => item.id), ["agree"]);
 });
 
 test("all seven photo consents exist and are required", () => {
@@ -81,9 +82,9 @@ test("all seven photo consents exist and are required", () => {
   assert.ok(fieldsOf("photos").every((item) => item.kind === "yesno" && item.required));
 });
 
-test("an empty object fails every form with required fields", () => {
+test("an empty object fails every form", () => {
   for (const key of formKeys) {
-    assert.equal(parseSubmission(familyForms[key], {}, today).ok, key === "about", key);
+    assert.equal(parseSubmission(familyForms[key], {}, today).ok, false, key);
   }
 });
 
@@ -91,6 +92,16 @@ test("a full valid example passes for each form, including No consents", () => {
   for (const key of formKeys) answersOf(key);
   assert.equal(answersOf("faith").faithMoment, false);
   assert.equal(answersOf("health").emergencyConsent, false);
+});
+
+test("health details need agreement first, and nothing is saved without it", () => {
+  for (const key of ["health", "about"] as const) {
+    assert.equal(familyForms[key].sections[0].fields.length, 1, "the agreement is a step of its own");
+    assert.ok(errorsOf(key, { agree: false }).agree);
+    assert.deepEqual(parseDraft(familyForms[key], { ...valid[key], agree: false }), {});
+    assert.deepEqual(parseDraft(familyForms[key], valid[key]), valid[key]);
+  }
+  assert.equal(parseDraft(familyForms.collection, { password: "oak" }).password, "oak");
 });
 
 test("hidden answers are dropped and not validated", () => {
@@ -117,7 +128,7 @@ test("drafts trim, cap rows and keep unfinished rows", () => {
   const draft = parseDraft(familyForms.collection, { password: "  oak  ", contacts: [adult, {}, adult, adult] });
   assert.equal(draft.password, "oak");
   assert.deepEqual(draft.contacts, [adult, {}, adult]);
-  assert.deepEqual(parseDraft(familyForms.health, { toileting: "", hasAllergies: null }), {});
+  assert.deepEqual(parseDraft(familyForms.health, { agree: true, toileting: "", hasAllergies: null }), { agree: true });
 });
 
 test("over-length input and wrong shapes are rejected", () => {
@@ -175,12 +186,12 @@ test("displayAnswer gives plain text", () => {
 
 test("signed wording cannot change without a new version", () => {
   const pinned: Record<FormKey, string> = {
-    registration: "2027-01:bc9a61e825d35fa7",
-    collection: "2027-01:67244756fa52d32e",
-    health: "2027-01:64193285d2220d27",
-    about: "2027-01:2d7284d34a714c2c",
-    photos: "2027-01:b61a249fb419f28e",
-    faith: "2027-01:a85e0278cd2ae804",
+    registration: "2027-01.2:2f84586ab4f3b51d",
+    collection: "2027-01.2:db2e387b04670411",
+    health: "2027-01.2:a78c5a48b16494ab",
+    about: "2027-01.2:656dba4b42c435af",
+    photos: "2027-01.2:161bf9881c546cc3",
+    faith: "2027-01.2:5dca187f486c3560",
   };
   for (const key of formKeys) {
     const hash = createHash("sha256").update(JSON.stringify(familyForms[key])).digest("hex").slice(0, 16);

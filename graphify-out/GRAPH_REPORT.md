@@ -1,12 +1,12 @@
 # Graph Report - portal-forms-admin-03653d  (2026-12-28)
 
 ## Corpus Check
-- 346 files · ~241,523 words
+- 348 files · ~243,621 words
 - Verdict: corpus is large enough that graph structure adds value.
 
 ## Summary
-- 939 nodes · 1194 edges · 42 communities detected
-- Extraction: 61% EXTRACTED · 39% INFERRED · 0% AMBIGUOUS · INFERRED: 468 edges (avg confidence: 0.78)
+- 937 nodes · 1183 edges · 40 communities detected
+- Extraction: 61% EXTRACTED · 39% INFERRED · 0% AMBIGUOUS · INFERRED: 466 edges (avg confidence: 0.78)
 - Token cost: 0 input · 0 output
 
 ## Community Hubs (Navigation)
@@ -30,19 +30,17 @@
 - [[_COMMUNITY_Community 17|Community 17]]
 - [[_COMMUNITY_Community 18|Community 18]]
 - [[_COMMUNITY_Community 19|Community 19]]
-- [[_COMMUNITY_Community 20|Community 20]]
 - [[_COMMUNITY_Community 21|Community 21]]
-- [[_COMMUNITY_Community 22|Community 22]]
-- [[_COMMUNITY_Community 23|Community 23]]
+- [[_COMMUNITY_Community 24|Community 24]]
 - [[_COMMUNITY_Community 25|Community 25]]
+- [[_COMMUNITY_Community 27|Community 27]]
 - [[_COMMUNITY_Community 28|Community 28]]
-- [[_COMMUNITY_Community 29|Community 29]]
-- [[_COMMUNITY_Community 31|Community 31]]
-- [[_COMMUNITY_Community 32|Community 32]]
-- [[_COMMUNITY_Community 35|Community 35]]
+- [[_COMMUNITY_Community 33|Community 33]]
+- [[_COMMUNITY_Community 36|Community 36]]
+- [[_COMMUNITY_Community 37|Community 37]]
 - [[_COMMUNITY_Community 38|Community 38]]
+- [[_COMMUNITY_Community 40|Community 40]]
 - [[_COMMUNITY_Community 41|Community 41]]
-- [[_COMMUNITY_Community 42|Community 42]]
 - [[_COMMUNITY_Community 120|Community 120]]
 - [[_COMMUNITY_Community 121|Community 121]]
 - [[_COMMUNITY_Community 236|Community 236]]
@@ -59,7 +57,7 @@
 3. `GET()` - 28 edges
 4. `requireActionActor()` - 26 edges
 5. `requireRole()` - 20 edges
-6. `trim()` - 19 edges
+6. `trim()` - 18 edges
 7. `saveDraft()` - 13 edges
 8. `signForm()` - 12 edges
 9. `PORTAL-CONCEPTS: implemented design archive only` - 11 edges
@@ -80,136 +78,128 @@
 ## Communities
 
 ### Community 0 - "Community 0"
-Cohesion: 0.04
-Nodes (77): getActiveMemberships(), requirePortalIdentity(), listAdminForms(), readAdminChildForms(), writeFormsGate(), email(), readBillingSettings(), saveBillingSettings() (+69 more)
+Cohesion: 0.05
+Nodes (90): getActiveMemberships(), requirePortalIdentity(), checkPayment(), saveExternalPayment(), listAdminForms(), readAdminChildForms(), writeCollectorIdSeen(), writeFormsGate() (+82 more)
 
 ### Community 1 - "Community 1"
 Cohesion: 0.05
 Nodes (35): AccountIdentitySummary(), values(), fact(), line(), sub(), uid(), Signed(), isBlankRow() (+27 more)
 
 ### Community 2 - "Community 2"
-Cohesion: 0.05
-Nodes (48): Founding inventory and aggregate view, Founding role provisioning, Founding slot seed, Launch checklist, Local adapter QA evidence, Goldleaf portal concept brief and design references, Portal completion acceptance evidence, Portal data inventory and policy draft (+40 more)
+Cohesion: 0.04
+Nodes (54): Founding inventory and aggregate view, Founding role provisioning, Founding slot seed, BillingConfigurationError, InvoiceQuoteMismatchError, quoteDraftLines(), validateBillingCadence(), validateIssuanceSettings() (+46 more)
 
 ### Community 3 - "Community 3"
-Cohesion: 0.09
-Nodes (28): alreadySaved(), failure(), isParent(), refused(), refusedWrite(), saveDraft(), signForm(), ageFrom() (+20 more)
+Cohesion: 0.05
+Nodes (29): invoiceError(), issueSavedInvoice(), notifyParent(), optional(), prepareNotifications(), previewDraft(), required(), resumePayment() (+21 more)
 
 ### Community 4 - "Community 4"
 Cohesion: 0.07
-Nodes (22): requestChangeAction(), sendEnquiry(), fieldErrors(), formDataToObject(), getBoundEventToken(), needsReload(), acknowledgeMessage(), current() (+14 more)
+Nodes (30): requireActionActor(), matchesActionActor(), actor(), changeFounding(), createFamily(), createSession(), registerChild(), resendInvitation() (+22 more)
 
 ### Community 5 - "Community 5"
-Cohesion: 0.11
-Nodes (25): requireActionActor(), matchesActionActor(), actor(), changeFounding(), createFamily(), createSession(), registerChild(), resendInvitation() (+17 more)
+Cohesion: 0.07
+Nodes (32): alreadySaved(), failure(), isParent(), refused(), refusedWrite(), saveDraft(), signForm(), email() (+24 more)
 
 ### Community 6 - "Community 6"
 Cohesion: 0.06
 Nodes (14): childRows(), named(), pick(), FormsCard(), displayRows(), formsDueLine(), formStatus(), nextAction() (+6 more)
 
 ### Community 7 - "Community 7"
-Cohesion: 0.13
-Nodes (20): previewDraftAction(), publishDraftAction(), resolveRequestAction(), saveDraftAction(), saveNoteAction(), updateSessionAction(), current(), submit() (+12 more)
+Cohesion: 0.08
+Nodes (18): requestChangeAction(), sendEnquiry(), fieldErrors(), formDataToObject(), getBoundEventToken(), sendInvitationMail(), sendInvoiceMail(), acknowledgeMessage() (+10 more)
 
 ### Community 8 - "Community 8"
-Cohesion: 0.14
-Nodes (19): checkPayment(), invoiceError(), issueSavedInvoice(), notifyParent(), optional(), prepareNotifications(), previewDraft(), required() (+11 more)
+Cohesion: 0.18
+Nodes (13): markAdminMessages(), markForRole(), markParentMessages(), markStaffMessages(), resolveRequestAction(), sendAdminMessage(), sendForRole(), sendParentMessage() (+5 more)
 
 ### Community 9 - "Community 9"
-Cohesion: 0.12
-Nodes (10): authDestination(), getPortalIdentity(), getPortalSession(), sendInvoiceMail(), deliverInvoiceNotification(), AccountContent(), PortalLanding(), SignInContent() (+2 more)
+Cohesion: 0.28
+Nodes (12): previewDraftAction(), publishDraftAction(), saveDraftAction(), saveNoteAction(), updateSessionAction(), message(), previewDraftFor(), publishDraftFor() (+4 more)
 
 ### Community 10 - "Community 10"
-Cohesion: 0.19
-Nodes (15): InvoiceContextChangedError, translateInvoiceError(), assertInvoiceFingerprint(), invoiceFingerprint(), BillingConfigurationError, calculateInvoiceTotals(), InvoiceQuoteMismatchError, quoteDraftLines() (+7 more)
-
-### Community 11 - "Community 11"
-Cohesion: 0.12
-Nodes (9): listFamilies(), revokeAcceptedMember(), membershipRemovalKey(), removeScopedMembership(), form(), revoke(), onboardingScopeKey(), AdminHome() (+1 more)
-
-### Community 12 - "Community 12"
 Cohesion: 0.15
 Nodes (7): supportedAuthFactors(), SignInForm(), SignUpForm(), SsoCallback(), useProtectGate(), useSignInFlow(), useSignUpFlow()
 
-### Community 13 - "Community 13"
+### Community 11 - "Community 11"
 Cohesion: 0.19
 Nodes (9): deliverClaim(), answersOf(), errorsOf(), field(), fieldsOf(), submit(), createPayload(), retryAt() (+1 more)
 
-### Community 14 - "Community 14"
+### Community 12 - "Community 12"
 Cohesion: 0.15
 Nodes (6): parseDecimalMinorUnits(), parsePortalEvent(), consumePortalEvents(), PaymentForm(), decode(), usePaymentRecovery()
 
-### Community 15 - "Community 15"
-Cohesion: 0.2
-Nodes (5): readFamilyInvoice(), Data(), Page(), Print(), NotFound()
-
-### Community 16 - "Community 16"
+### Community 13 - "Community 13"
 Cohesion: 0.17
 Nodes (5): quantityLabel(), tierLabel(), pounds(), quantityLabel(), invoiceDate()
 
-### Community 17 - "Community 17"
+### Community 14 - "Community 14"
 Cohesion: 0.22
 Nodes (3): render(), mountSeedling(), shadowTexture()
 
-### Community 18 - "Community 18"
-Cohesion: 0.39
-Nodes (8): markAdminMessages(), markForRole(), markParentMessages(), markStaffMessages(), sendAdminMessage(), sendForRole(), sendParentMessage(), sendStaffMessage()
-
-### Community 19 - "Community 19"
+### Community 15 - "Community 15"
 Cohesion: 0.29
 Nodes (5): AccountProfile(), AccountProfileContent(), field(), useAccountProfile(), useAccountVerification()
 
-### Community 20 - "Community 20"
+### Community 16 - "Community 16"
 Cohesion: 0.32
 Nodes (5): openPortalEventStream(), openEventStream(), configurePortalTransport(), localPortalTransport(), validDatabase()
 
-### Community 21 - "Community 21"
+### Community 17 - "Community 17"
 Cohesion: 0.29
 Nodes (1): ErrorPage()
 
-### Community 22 - "Community 22"
+### Community 18 - "Community 18"
 Cohesion: 0.38
 Nodes (4): Home(), faqSchema(), organisationSchema(), url()
 
-### Community 23 - "Community 23"
+### Community 19 - "Community 19"
 Cohesion: 0.38
 Nodes (5): acceptPortalInvitation(), exchangeInvitation(), encodeInvitationCookie(), invitationDestination(), parseInvitationCookie()
 
-### Community 25 - "Community 25"
+### Community 21 - "Community 21"
 Cohesion: 0.47
 Nodes (4): quoteInvoice(), monthly(), roundTo5(), weekly()
 
-### Community 28 - "Community 28"
+### Community 24 - "Community 24"
 Cohesion: 0.5
 Nodes (1): Layout()
 
-### Community 29 - "Community 29"
+### Community 25 - "Community 25"
 Cohesion: 0.67
 Nodes (2): cssString(), printCss()
 
-### Community 31 - "Community 31"
+### Community 27 - "Community 27"
 Cohesion: 0.67
 Nodes (2): selectTodaySessions(), ukDayKey()
 
-### Community 32 - "Community 32"
+### Community 28 - "Community 28"
 Cohesion: 0.83
 Nodes (4): Portal scoped event notifications, Role-fenced portal invalidation, Role-scoped messaging views, Family messaging database foundation
 
-### Community 35 - "Community 35"
-Cohesion: 0.67
-Nodes (1): LearningConflictError
-
-### Community 38 - "Community 38"
+### Community 33 - "Community 33"
 Cohesion: 0.67
 Nodes (1): PrintButton()
 
-### Community 41 - "Community 41"
+### Community 36 - "Community 36"
 Cohesion: 1.0
 Nodes (2): clearPaymentStorage(), signOutAndClearPaymentStorage()
 
-### Community 42 - "Community 42"
+### Community 37 - "Community 37"
+Cohesion: 1.0
+Nodes (2): listStaffProfiles(), membershipProfiles()
+
+### Community 38 - "Community 38"
 Cohesion: 1.0
 Nodes (2): protectSdkUrl(), runProtectWidget()
+
+### Community 40 - "Community 40"
+Cohesion: 0.67
+Nodes (1): LearningConflictError
+
+### Community 41 - "Community 41"
+Cohesion: 0.67
+Nodes (1): InvoiceContextChangedError
 
 ### Community 120 - "Community 120"
 Cohesion: 1.0
@@ -250,21 +240,25 @@ Nodes (1): Planned onboarding contacts gap
 ## Knowledge Gaps
 - **37 isolated node(s):** `BillingConfigurationError`, `InvoiceQuoteMismatchError`, `Known limitation: archived 105-minute plan versus current 120-minute sessions`, `Parent desktop next-session card`, `Parent desktop learning overview` (+32 more)
   These have ≤1 connection - possible missing edges or undocumented components.
-- **Thin community `Community 21`** (7 nodes): `error.tsx`, `error.tsx`, `error.tsx`, `error.tsx`, `error.tsx`, `error.tsx`, `ErrorPage()`
+- **Thin community `Community 17`** (7 nodes): `error.tsx`, `error.tsx`, `error.tsx`, `error.tsx`, `error.tsx`, `error.tsx`, `ErrorPage()`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 28`** (4 nodes): `layout.tsx`, `layout.tsx`, `layout.tsx`, `Layout()`
+- **Thin community `Community 24`** (4 nodes): `layout.tsx`, `layout.tsx`, `layout.tsx`, `Layout()`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 29`** (4 nodes): `collectingName()`, `cssString()`, `printCss()`, `ChildRecord.tsx`
+- **Thin community `Community 25`** (4 nodes): `collectingName()`, `cssString()`, `printCss()`, `ChildRecord.tsx`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 31`** (4 nodes): `staff-today.ts`, `selectPrioritySession()`, `selectTodaySessions()`, `ukDayKey()`
+- **Thin community `Community 27`** (4 nodes): `staff-today.ts`, `selectPrioritySession()`, `selectTodaySessions()`, `ukDayKey()`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 35`** (3 nodes): `LearningConflictError`, `.constructor()`, `learning-errors.ts`
+- **Thin community `Community 33`** (3 nodes): `PrintButton.tsx`, `PrintButton.tsx`, `PrintButton()`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 38`** (3 nodes): `PrintButton.tsx`, `PrintButton.tsx`, `PrintButton()`
+- **Thin community `Community 36`** (3 nodes): `payment-storage.ts`, `clearPaymentStorage()`, `signOutAndClearPaymentStorage()`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 41`** (3 nodes): `payment-storage.ts`, `clearPaymentStorage()`, `signOutAndClearPaymentStorage()`
+- **Thin community `Community 37`** (3 nodes): `staff-profiles.ts`, `listStaffProfiles()`, `membershipProfiles()`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 42`** (3 nodes): `protect-widget.ts`, `protectSdkUrl()`, `runProtectWidget()`
+- **Thin community `Community 38`** (3 nodes): `protect-widget.ts`, `protectSdkUrl()`, `runProtectWidget()`
+  Too small to be a meaningful cluster - may be noise or needs more connections extracted.
+- **Thin community `Community 40`** (3 nodes): `LearningConflictError`, `.constructor()`, `learning-errors.ts`
+  Too small to be a meaningful cluster - may be noise or needs more connections extracted.
+- **Thin community `Community 41`** (3 nodes): `InvoiceContextChangedError`, `.constructor()`, `invoice-errors.ts`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
 - **Thin community `Community 120`** (2 nodes): `Portal scoped access SQL`, `Portal access SQL tests`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
@@ -288,12 +282,12 @@ Nodes (1): Planned onboarding contacts gap
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `requirePortalIdentity()` connect `Community 0` to `Community 3`, `Community 5`, `Community 7`, `Community 8`, `Community 9`, `Community 10`, `Community 11`, `Community 15`?**
-  _High betweenness centrality (0.081) - this node is a cross-community bridge._
-- **Why does `getPortalIdentity()` connect `Community 9` to `Community 8`, `Community 0`, `Community 5`?**
-  _High betweenness centrality (0.066) - this node is a cross-community bridge._
-- **Why does `GET()` connect `Community 5` to `Community 1`, `Community 8`, `Community 9`, `Community 11`, `Community 19`, `Community 20`, `Community 23`?**
-  _High betweenness centrality (0.063) - this node is a cross-community bridge._
+- **Why does `requirePortalIdentity()` connect `Community 0` to `Community 3`, `Community 5`?**
+  _High betweenness centrality (0.080) - this node is a cross-community bridge._
+- **Why does `getPortalIdentity()` connect `Community 3` to `Community 0`, `Community 4`?**
+  _High betweenness centrality (0.065) - this node is a cross-community bridge._
+- **Why does `GET()` connect `Community 4` to `Community 1`, `Community 3`, `Community 15`, `Community 16`, `Community 19`?**
+  _High betweenness centrality (0.062) - this node is a cross-community bridge._
 - **Are the 84 inferred relationships involving `requirePortalIdentity()` (e.g. with `readBillingSettings()` and `saveBillingSettings()`) actually correct?**
   _`requirePortalIdentity()` has 84 INFERRED edges - model-reasoned connections that need verification._
 - **Are the 85 inferred relationships involving `portalDatabase()` (e.g. with `readBillingSettings()` and `saveBillingSettings()`) actually correct?**

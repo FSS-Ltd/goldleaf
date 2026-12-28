@@ -28,7 +28,10 @@ export function Footer() {
       <div className="border-t border-line">
         <div className="wrap flex flex-wrap justify-between gap-3 py-5 text-sm text-ink-soft">
           <p>&copy; {site.name}</p>
-          <Link href="/privacy" className="link-u">Privacy</Link>
+          <p className="flex gap-5">
+            <Link href="/terms" className="link-u">Terms</Link>
+            <Link href="/privacy" className="link-u">Privacy</Link>
+          </p>
         </div>
       </div>
     </footer>

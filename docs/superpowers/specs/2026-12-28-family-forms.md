@@ -35,6 +35,11 @@ Everything here is the lead's call unless marked "client".
 | Photo ID ticks belong to one submission, so a new collection list starts unticked | A changed list needs checking again |
 | Collection password is stored readable, admin only, hidden until revealed | The person at the door has to compare it |
 | A typed name plus a tick is recorded as a signature. We make no claim about advanced or qualified e-signatures | Matches what the paper form does |
+| Health and All About Me start with an agreement step, and nothing on them is saved before it is ticked | Health details need explicit consent, and answers save as the parent types, so a tick at the end would come too late |
+| The families' privacy notice is part of `/privacy`, and the Terms are at `/terms` | The paper forms already print `goldleaf.education/privacy` |
+| A missed session: another session or a credit if Goldleaf cancels, no credit for holiday closures announced in advance or when the child is away (user, 28 December 2026) | The client's overview left this open |
+| One month's written notice from either side to end a place or change a fee (user, 28 December 2026) | Fees are monthly in advance |
+| Keep registration forms 6 years and the other forms 1 year after a child leaves (user, 28 December 2026). Learning, attendance and message records follow the 1 year rule, and invoices the 6 year rule (lead) | The agreement on fees may be needed later. Health and faith details should go sooner |
 | Parents cannot add children | Admin already does this. Fewer ways to create wrong records |
 
 Not in this release: sibling prefill, reminder emails, file uploads, a staff view (plan Task 6), an admin form editor.
@@ -100,14 +105,15 @@ Health and faith answers are special category data. Answers never appear in URLs
 
 Known limit: once forms are closed, only the parent who signed a photo or Faith Moment choice can change it online. Anyone else withdraws in writing, or admin reopens the forms.
 
-Open for the client before opening the forms: approve the portal privacy notice (purpose, lawful basis, Article 9 condition, retention), publish terms and conditions, decide retention. Erasure of a signed form is a database-owner operation until retention is approved.
+Open for the client before opening the forms: approve the families' part of `/privacy` and the Terms at `/terms`, and supply the company's address and number for the Terms (`content/site.ts#legal`). Erasing a signed form stays a manual database-owner operation. The first 1 year deletions fall due a year after the first child leaves.
 
 ## Rollout
 
 1. Merge the schema and its tests. This does not change any database.
 2. Done on 28 December 2026, with the user's approval: 0021 to production, then 0024 and its grants to development and production. Restore points: snapshot `before-0021-2026-12-28` and branch `backup-before-0024-2026-12-28`.
 3. Merge the parent and admin screens. They stay closed.
-4. Admin opens the forms after the notice and terms are published.
+4. Publish the notice and Terms.
+5. An admin opens the forms at `/admin/forms`. Both links are already filled in.
 
 Rollback: close the forms, or redeploy the previous application. The tables stay.
 

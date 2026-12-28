@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, type FocusEvent, type FormEvent } from "react";
 import type { Answers } from "../../../../lib/portal/forms/answers";
-import { familyForms, signatureConfirmation, type FormDefinition } from "../../../../lib/portal/forms/definition";
+import { familyForms, hasAgreed, signatureConfirmation, type FormDefinition } from "../../../../lib/portal/forms/definition";
 import { AnswerSections, changeHere, Notes } from "./Answers";
 import { control, ErrorText, RowsInput, secondary, SimpleInput } from "./Field";
 import {
@@ -166,6 +166,7 @@ function Editor({
   const last = form.sections.length;
   const dirty = JSON.stringify(values) !== savedJson;
   const parental = signatureConfirmation(form);
+  const privacyLink = privacyUrl && <a href={privacyUrl} target="_blank" rel="noreferrer" className="inline-flex min-h-12 items-center underline underline-offset-4">Privacy notice (opens in a new tab)</a>;
 
   function persist() {
     // No drafts while closed, and an earlier failed save must not then stop a consent change being signed.
@@ -272,6 +273,10 @@ function Editor({
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (sending || leaving) return;
+    if (step === 0 && !hasAgreed(form, latest.current)) {
+      setErrors({ agree: "Tick the box to agree before you carry on." });
+      return setFocus({ path: "agree" });
+    }
     if (step < last) return go(step + 1);
     // Enter in a field submits too. Focus moves to the button before the fields are locked.
     (event.nativeEvent as SubmitEvent).submitter?.focus();
@@ -352,6 +357,7 @@ function Editor({
         {section ? (
           <div key={section.id} className="space-y-5">
             {section.intro && <p className="text-base">{section.intro}</p>}
+            {section.id === "agreement" && privacyLink}
             {visibleFields(form, step, values).map((field) =>
               field.kind === "rows" ? (
                 <RowsInput
@@ -410,7 +416,7 @@ function Editor({
             <Notes form={form} />
             {(privacyUrl || termsUrl) && (
               <p className="flex flex-wrap gap-x-5 text-base">
-                {privacyUrl && <a href={privacyUrl} target="_blank" rel="noreferrer" className="inline-flex min-h-12 items-center underline underline-offset-4">Privacy notice (opens in a new tab)</a>}
+                {privacyLink}
                 {termsUrl && <a href={termsUrl} target="_blank" rel="noreferrer" className="inline-flex min-h-12 items-center underline underline-offset-4">Terms and conditions (opens in a new tab)</a>}
               </p>
             )}

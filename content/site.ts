@@ -12,6 +12,14 @@ export const site = {
   area: { town: "Ashford", county: "Kent", region: "GB" },
   // Enquiries go here, and the address is shown as the fallback contact. Override with NEXT_PUBLIC_CONTACT_EMAIL.
   contactEmail: process.env.NEXT_PUBLIC_CONTACT_EMAIL || "admin@goldleaf.education",
+  /** Used on the Terms and privacy notice. */
+  legal: {
+    name: "Goldleaf Learning Ltd",
+    // TODO(client): both are needed before the forms open. Each shows on the Terms once it is filled in.
+    address: null as string | null,
+    companyNumber: null as string | null,
+    updated: "28 December 2026",
+  },
   siteUrl: process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000",
   standardSessionFee: 60,
   sessionMinutes: 105,

@@ -48,7 +48,7 @@ export interface FormDefinition {
   signature: boolean;
 }
 
-const version = "2027-01";
+const version = "2027-01.2";
 
 const person: SimpleField[] = [
   { id: "name", kind: "text", label: "Name", required: true, error: "Enter a name" },
@@ -61,6 +61,18 @@ const photo = (id: string, label: string): SimpleField => ({
 });
 
 const about = (id: string, label: string): SimpleField => ({ id, kind: "longtext", label });
+
+/** Health details need the parent's explicit agreement before any are saved, so this is its own first step. */
+const agreement = (label: string): FormDefinition["sections"][number] => ({
+  id: "agreement",
+  title: "Before you start",
+  intro: "We need your agreement before you give us any health details. You can withdraw it at any time by emailing us.",
+  fields: [{ id: "agree", kind: "tick", label, required: true, error: "Tick the box to agree before you carry on" }],
+});
+
+/** True unless the form starts with an agreement that has not been ticked. */
+export const hasAgreed = (form: FormDefinition, answers: Record<string, unknown>) =>
+  form.sections[0].id !== "agreement" || answers.agree === true;
 
 export const familyForms: Record<FormKey, FormDefinition> = {
   registration: {
@@ -170,6 +182,7 @@ export const familyForms: Record<FormKey, FormDefinition> = {
     summary: "Allergies, medical needs, food, toileting, doctor and consent.",
     optional: false,
     sections: [
+      agreement("I agree to Goldleaf using the health and food details on this form to care for my child, as the privacy notice explains."),
       {
         id: "allergies",
         title: "Allergies",
@@ -240,6 +253,7 @@ export const familyForms: Record<FormKey, FormDefinition> = {
     intro: "This helps me get to know your child before we meet, so they feel at home from the very first session. Write as much or as little as you like.",
     optional: false,
     sections: [
+      agreement("I agree to Goldleaf using any health or support needs on this form to teach and care for my child, as the privacy notice explains."),
       {
         id: "family",
         title: "My family",
@@ -334,7 +348,7 @@ export const familyForms: Record<FormKey, FormDefinition> = {
         ],
       },
     ],
-    notes: ["Only return this form if you would like your child to take part. You can withdraw at any time by letting us know in writing."],
+    notes: ["Only return this form if you would like your child to take part. You can withdraw at any time by letting us know in writing.", "By choosing Yes, you agree to Goldleaf keeping a record of that choice."],
     signature: true,
   },
 };

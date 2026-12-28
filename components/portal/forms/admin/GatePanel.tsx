@@ -37,8 +37,10 @@ function LinkField({ name, label, value, error }: { name: string; label: string;
   );
 }
 
-export function GatePanel({ gate, actor, action }: {
+export function GatePanel({ gate, published, actor, action }: {
   gate: { open: boolean; privacyUrl: string | null; termsUrl: string | null };
+  /** This site's own notice and Terms, filled in when no other links are saved. */
+  published: { privacyUrl: string; termsUrl: string };
   actor: ActionActor;
   action: (state: GateState, form: FormData) => Promise<GateState>;
 }) {
@@ -66,8 +68,8 @@ export function GatePanel({ gate, actor, action }: {
           <button className={secondary} disabled={pending}>{pending ? "Closing…" : "Close forms"}</button>
         ) : (
           <>
-            <LinkField name="privacyUrl" label="Privacy notice link" value={values?.privacyUrl ?? gate.privacyUrl ?? ""} error={state.errors.privacyUrl} />
-            <LinkField name="termsUrl" label="Terms and conditions link" value={values?.termsUrl ?? gate.termsUrl ?? ""} error={state.errors.termsUrl} />
+            <LinkField name="privacyUrl" label="Privacy notice link" value={values?.privacyUrl ?? gate.privacyUrl ?? published.privacyUrl} error={state.errors.privacyUrl} />
+            <LinkField name="termsUrl" label="Terms and conditions link" value={values?.termsUrl ?? gate.termsUrl ?? published.termsUrl} error={state.errors.termsUrl} />
             <div>
               <label className="flex min-h-11 items-start gap-3 py-2 text-sm">
                 <input
@@ -78,7 +80,7 @@ export function GatePanel({ gate, actor, action }: {
                   aria-describedby={state.errors.approved ? "approved-error" : undefined}
                   className="mt-0.5 size-5 shrink-0 accent-[#06451d]"
                 />
-                The privacy notice covers health and faith information and has been approved
+                The privacy notice (which covers health and faith information) and the Terms have been approved
               </label>
               {state.errors.approved && <p id="approved-error" className="text-sm text-red-800">{state.errors.approved}</p>}
             </div>

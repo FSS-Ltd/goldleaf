@@ -10,9 +10,11 @@ Content
 - [ ] Confirm the founding offer wording: 5 places, 25 pounds an hour until Easter 2027, then 28 pounds an hour. The admin family workspace implements founding selection and release; see the [database runbook](../db/README.md). The wording still needs client confirmation.
 - [ ] Confirm whether singing is part of Goldleaf or Orah Vocal Coaching (open question in the business plan).
 - [ ] Privacy notice approved by the client. Check whether ICO registration is needed.
-- [ ] Family forms: an approved portal privacy notice covering health and faith information, at an https link. The current public notice covers enquiries only. Forms stay closed until this is entered at `/admin/forms`.
-- [ ] Family forms: published Terms and Conditions, at an https link. Form 1 asks parents to agree to them.
-- [ ] Family forms: how long to keep signed forms after a child leaves, and who may erase one.
+- [ ] Family forms: client approval of the families' part of `/privacy` and of `/terms`.
+- [ ] Family forms: the company's registered address and number for the Terms (`content/site.ts`, `legal`). Terms agreed online must give the trader's address.
+- [ ] Family forms: after both of these, open the forms at `/admin/forms`.
+- [ ] Give families the holiday closure dates. The Terms say announced closures carry no credit.
+- [ ] Set a yearly reminder to delete records that have passed the periods in the privacy notice. Deletion is manual.
 - [ ] Family forms: wording for families who join after January 2027. Form 1 mentions "Friday 1st January" and "January 2027 fees".
 
 Trust flags (flip in `content/site.ts` only once true)

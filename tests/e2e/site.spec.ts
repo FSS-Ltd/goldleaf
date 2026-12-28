@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-const routes = ["/", "/how-we-teach", "/about", "/enquire", "/privacy"];
+const routes = ["/", "/how-we-teach", "/about", "/enquire", "/privacy", "/terms"];
 
 for (const path of routes) {
   test(`${path} returns 200 with one h1`, async ({ page }) => {

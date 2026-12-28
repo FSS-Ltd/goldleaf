@@ -8,9 +8,10 @@ import { familyForms, signatureConfirmation, type FormDefinition } from "../../.
 import { AnswerSections, changeHere, Notes } from "./Answers";
 import { control, ErrorText, RowsInput, secondary, SimpleInput } from "./Field";
 import {
-  canChange, createSaveQueue, errorSummary, errorTarget, failureMessages, formatDate, initialValues, needsReload, saveNote, visibleFields,
+  canChange, createSaveQueue, errorSummary, errorTarget, failureMessages, formatDate, initialValues, needsReload, requiredFormCount, saveNote, visibleFields,
   type AfterSending, type SaveResult, type SaveState, type SignInput, type SignResult,
 } from "./logic";
+import { PackHeader } from "./PackHeader";
 
 export type ParentFormProps = {
   form: FormDefinition;
@@ -84,13 +85,21 @@ export function ParentForm(props: ParentFormProps) {
   }
 
   const sent = form.signature ? "Signed" : "Sent";
+  // After sending, the child's pack takes the form's header, with its line moved on.
+  const pack = justSent && open && props.after ? requiredFormCount - props.after.left : null;
   return (
     <div className="mx-auto max-w-[42rem] space-y-5">
       {allForms}
-      <Header form={form} childName={childName} />
+      {pack === null ? (
+        <Header form={form} childName={childName} />
+      ) : (
+        <div className="overflow-hidden rounded-[14px]">
+          <PackHeader as="h1" name={childName} returned={pack} from={form.optional ? pack : Math.max(pack - 1, 0)} />
+        </div>
+      )}
       {justSent ? (
         <p role="status" tabIndex={-1} ref={(node) => node?.focus()} className="rounded-[14px] bg-[#e5eadc] p-5 text-base font-medium">
-          {sent} and sent to Goldleaf. Thank you.
+          {form.title}: {sent.toLowerCase()} and sent to Goldleaf. Thank you.
         </p>
       ) : submittedAt ? (
         <p className="rounded-[14px] bg-[#e5eadc] p-5 text-base font-medium">{sent} on {formatDate(submittedAt)}.</p>

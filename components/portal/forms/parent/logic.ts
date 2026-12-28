@@ -103,13 +103,16 @@ type Dates = {
   family_submitted_at: string | null;
 };
 
+const shortDate = (value: string) =>
+  new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "Europe/London" }).format(new Date(value));
+
 export function formStatus(form: FormKey, row: Dates): string {
-  const sent = familyForms[form].signature ? "Signed on" : "Sent on";
+  const sent = familyForms[form].signature ? "Signed" : "Sent";
   const own = row.own_submitted_at;
-  if (own) return `${sent} ${formatDate(own)}${row.draft_updated_at ? ". Change not sent yet" : ""}`;
+  if (own) return `${sent} ${shortDate(own)}${row.draft_updated_at ? ". Change not sent yet" : ""}`;
   if (row.draft_updated_at) return "Draft saved";
   // The family date includes the caller's own, so it means another parent only when they have none.
-  if (row.family_submitted_at) return `Returned by another parent on ${formatDate(row.family_submitted_at)}`;
+  if (row.family_submitted_at) return `Returned by another parent on ${shortDate(row.family_submitted_at)}`;
   return "Not started";
 }
 
@@ -179,4 +182,17 @@ export function afterSending(rows: ChildForm[], childId: string, sent: FormKey):
   if (!rows.some((row) => row.child_id === childId)) return null;
   const required = formKeys.filter((key) => open.includes(key) && !familyForms[key].optional);
   return { next: required[0] ?? null, left: required.length, faith: open.includes("faith") };
+}
+
+/** Required forms no parent has returned yet, across every child in the list. */
+export const requiredLeft = (rows: (Dates & { child_id: string; form: FormKey })[]) =>
+  new Set(rows.map((row) => row.child_id)).size * requiredFormCount - returnedCount(rows);
+
+/** The due date, until that day ends in the UK and while something is still to return. `due` is YYYY-MM-DD. */
+export function formsDueLine(due: string, now: Date, left: number, children: number): string | null {
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London" }).format(now);
+  if (left <= 0 || today > due) return null;
+  const day = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+  const part = Object.fromEntries(day.formatToParts(new Date(`${due}T12:00:00Z`)).map(({ type, value }) => [type, value]));
+  return `Please return the five forms${children > 1 ? " for each child" : ""} by ${part.weekday} ${part.day} ${part.month}.`;
 }

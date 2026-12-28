@@ -154,6 +154,8 @@ export async function PortalShell({
           ]),
   ];
   const current = links.find((link) => link.section === section);
+  // On a phone the home card is the parent's route into forms, which have no tab of their own.
+  const tab = role === "parent" && section === "forms" ? "home" : section;
   return (
     <div className="group/shell min-h-screen bg-[#fef8f3] text-[#06451d] md:pl-[232px]">
       <PortalSessionGuard userId={userId} />
@@ -252,9 +254,9 @@ export async function PortalShell({
                 href={link.href}
                 prefetch={false}
                 aria-current={
-                  section === link.section ? "page" : undefined
+                  section === link.section ? "page" : tab === link.section ? "true" : undefined
                 }
-                className={`relative flex min-h-12 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-lg px-1 py-1 text-xs font-medium text-[#1b3022] ${section === link.section ? "bg-[#ecd081]" : ""}`}
+                className={`relative flex min-h-12 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-lg px-1 py-1 text-xs font-medium text-[#1b3022] ${tab === link.section ? "bg-[#ecd081]" : ""}`}
               >
                 <link.icon size={19} className="shrink-0" aria-hidden="true" />
                 {link.label}

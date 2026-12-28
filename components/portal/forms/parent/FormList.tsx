@@ -1,6 +1,9 @@
+import { Check, ChevronRight } from "lucide-react";
 import Link from "next/link";
+import { site } from "../../../../content/site";
 import { familyForms, formKeys, type FormKey } from "../../../../lib/portal/forms/definition";
-import { formStatus, nextAction, requiredFormCount, returnedCount } from "./logic";
+import { formsDueLine, formStatus, nextAction, requiredLeft, returnedCount } from "./logic";
+import { PackHeader } from "./PackHeader";
 
 export type ListRow = {
   child_id: string;
@@ -11,76 +14,94 @@ export type ListRow = {
   family_submitted_at: string | null;
 };
 
+const message = "inline-block py-2 font-semibold underline underline-offset-4";
+
+function FormRow({ row, open, action, filled }: { row: ListRow; open: boolean; action: string | null; filled: boolean }) {
+  const form = familyForms[row.form];
+  const done = !!row.family_submitted_at;
+  const status = formStatus(row.form, row);
+  const fresh = status === "Not started";
+  const linked = open || done;
+  const content = (
+    <>
+      {done ? (
+        <span>
+          <Check className="size-6 text-[#2e7d32]" strokeWidth={3} aria-hidden="true" />
+          <span className="sr-only">Form {form.number}, returned. </span>
+        </span>
+      ) : (
+        <span className="font-display text-2xl leading-none">
+          <span className="sr-only">Form </span>{form.number}<span className="sr-only">. </span>
+        </span>
+      )}
+      <span className="min-w-0">
+        <span className="block font-display text-[1.05rem] leading-snug">
+          {form.title}
+          {form.optional && <span className="font-sans text-xs text-[#6b5d3a]"> · Optional</span>}
+        </span>
+        <span className="block text-xs text-[#35594a]">
+          {fresh ? <><span className="sr-only">Not started. </span>{form.summary}</> : status}
+        </span>
+        {action && (filled
+          ? <span className="mt-2 inline-flex min-h-11 min-w-32 items-center justify-center rounded-lg bg-[#06451d] px-6 text-base font-medium text-white">{action}</span>
+          : <span className="mt-1 block text-sm font-semibold underline underline-offset-4">{action}</span>)}
+      </span>
+      {linked ? <ChevronRight className="size-4" aria-hidden="true" /> : <span />}
+    </>
+  );
+  const layout = `grid min-h-14 grid-cols-[2rem_minmax(0,1fr)_1rem] items-center gap-x-2 px-3 py-2 ${filled ? "bg-[#f6eee2]" : ""}`;
+  return linked ? (
+    <Link href={`/parent/forms/${row.child_id}/${row.form}`} prefetch={false} className={`${layout} hover:bg-[#f6eee2] focus-visible:!-outline-offset-4`}>{content}</Link>
+  ) : (
+    <div className={layout}>{content}</div>
+  );
+}
+
 /** `open` is null when the forms cannot be reached at all. */
 export function FormList({ open, rows }: { open: boolean | null; rows: ListRow[] }) {
-  const children = [...new Set(rows.map((row) => row.child_id))];
-  const next = open ? nextAction(rows) : null;
+  const packs = [...new Set(rows.map((row) => row.child_id))].map((childId) => {
+    const forms = formKeys.flatMap((key) => rows.filter((row) => row.child_id === childId && row.form === key));
+    return { childId, forms, next: open ? nextAction(forms) : null };
+  });
+  // One filled button on the page: the first child with something to do.
+  const first = packs.find((pack) => pack.next)?.childId;
+  const due = open ? formsDueLine(site.familyFormsDue, new Date(), requiredLeft(rows), packs.length) : null;
   return (
-    <div className="mx-auto max-w-[42rem]">
+    <div className="mx-auto max-w-[42rem] max-md:-mt-4">
       <h1 className="!text-[clamp(2rem,4vw,2.6rem)]">Family forms</h1>
+      {due && <p className="mt-2 text-balance text-sm font-medium">{due}</p>}
       {open === null ? (
         <p className="mt-5 text-base">Forms are not available right now. Please try again later.</p>
       ) : rows.length === 0 ? (
         <p className="mt-5 text-base">
           Goldleaf needs to add your child before you can fill in their forms.{" "}
-          <Link href="/parent/messages" prefetch={false} className="inline-block py-2 font-semibold underline underline-offset-4">Send Goldleaf a message</Link>
+          <Link href="/parent/messages" prefetch={false} className={message}>Send Goldleaf a message</Link>
         </p>
       ) : (
         <>
-          <p className="mt-4 text-base">
-            {open
-              ? "Fill in each form for each child. You can stop and come back at any time."
-              : "Forms are closed at the moment. You can still view the forms already returned."}
-          </p>
-          {next && (
-            <Link href={`/parent/forms/${next.child_id}/${next.form}`} prefetch={false} className="mt-5 flex min-h-12 items-center justify-center rounded-lg bg-[#06451d] px-5 py-3 text-center text-base font-medium text-white [overflow-wrap:anywhere]">
-              Continue: {familyForms[next.form].title}{children.length > 1 ? ` for ${next.child_name}` : ""}
-            </Link>
+          {!open && (
+            <p className="mt-4 text-base">
+              Forms are closed at the moment. You can still view the forms already returned.{" "}
+              <Link href="/parent/messages" prefetch={false} className={message}>Questions? Send Goldleaf a message.</Link>
+            </p>
           )}
-          {children.map((childId) => {
-            const forms = rows.filter((row) => row.child_id === childId);
-            return (
-              <section key={childId} className="mt-8">
-                <h2 className="!text-2xl [overflow-wrap:anywhere]">{forms[0].child_name}</h2>
-                <p className="mt-1 text-base">{returnedCount(forms)} of {requiredFormCount} returned. Faith Moment is optional.</p>
-                <ul className="mt-4 space-y-3">
-                  {/* Still to do comes first, each group in form order. */}
-                  {formKeys
-                    .flatMap((key) => forms.filter((item) => item.form === key))
-                    .sort((a, b) => Number(!!a.family_submitted_at) - Number(!!b.family_submitted_at))
-                    .map((row) => {
-                      const form = familyForms[row.form];
-                      const done = !!row.family_submitted_at;
-                      const content = done ? (
-                        <>
-                          <span className="text-base font-medium">{form.title}</span>
-                          <span className="text-sm text-[#35594a]">{formStatus(row.form, row)}</span>
-                        </>
-                      ) : (
-                        <>
-                          <span className="block text-xs font-semibold uppercase tracking-[0.14em] text-[#6b5d3a]">Form {form.number} of 6{form.optional ? " · Optional" : ""}</span>
-                          <span className="mt-1 block font-display text-xl leading-tight">{form.title}</span>
-                          <span className="mt-1 block text-sm text-[#35594a]">{form.summary}</span>
-                          <span className="mt-3 inline-block rounded-lg bg-[#f6eee2] px-3 py-1 text-sm font-semibold">{formStatus(row.form, row)}</span>
-                        </>
-                      );
-                      const card = done
-                        ? "flex min-h-12 flex-wrap items-center justify-between gap-x-4 rounded-lg border border-[#e3d7c3] bg-[#e5eadc] px-4 py-2"
-                        : "block rounded-[14px] border border-[#e3d7c3] bg-white p-4";
-                      return (
-                        <li key={row.form}>
-                          {open || done ? (
-                            <Link href={`/parent/forms/${childId}/${row.form}`} prefetch={false} className={`${card} hover:border-[#06451d]`}>{content}</Link>
-                          ) : (
-                            <div className={card}>{content}</div>
-                          )}
-                        </li>
-                      );
-                    })}
-                </ul>
-              </section>
-            );
-          })}
+          {packs.map(({ childId, forms, next }) => (
+            <section key={childId} className="mt-4 overflow-hidden rounded-[14px] border border-[#d8c9ad] bg-white">
+              <PackHeader name={forms[0].child_name} returned={returnedCount(forms)} />
+              <ul className="divide-y divide-[#e3d7c3]">
+                {forms.map((row) => (
+                  <li key={row.form}>
+                    <FormRow
+                      row={row}
+                      open={!!open}
+                      action={row === next ? (row.draft_updated_at ? "Continue" : "Start") : null}
+                      filled={row === next && childId === first}
+                    />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
         </>
       )}
     </div>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState, type InputHTMLAttributes } from "react";
 import { ageFrom, isVisible, type Row, type SimpleValue } from "../../../../lib/portal/forms/answers";
 import type { RowsField, SimpleField } from "../../../../lib/portal/forms/definition";
 import { displayRows } from "./logic";
@@ -18,6 +18,26 @@ const maxLength = { text: 200, longtext: 2000, tel: 40, email: 254 } as const;
 
 export function ErrorText({ id, message }: { id: string; message?: string }) {
   return message ? <p id={id} className="mt-1 text-sm font-medium text-[#a1231b]">{message}</p> : null;
+}
+
+/** A long name or email runs off a phone's input, so the whole value is repeated beneath. An input keeps autofill. */
+function TextInput(props: InputHTMLAttributes<HTMLInputElement> & { value: string }) {
+  const input = useRef<HTMLInputElement>(null);
+  const [clipped, setClipped] = useState(false);
+  useEffect(() => {
+    const element = input.current;
+    if (!element) return;
+    // Reports once on observing, so each new value and each resize is measured.
+    const observer = new ResizeObserver(() => setClipped(element.scrollWidth > element.clientWidth));
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [props.value]);
+  return (
+    <>
+      <input ref={input} {...props} />
+      {clipped && <p aria-hidden="true" className="mt-1 text-sm [overflow-wrap:anywhere]">{props.value}</p>}
+    </>
+  );
 }
 
 type Shared = { uid: string; errors: Record<string, string> };
@@ -110,7 +130,7 @@ export function SimpleInput({
       ) : field.kind === "date" ? (
         <input {...shared} type="date" max="9999-12-31" className={`${control} appearance-none`} onChange={(event) => onChange(event.target.value)} />
       ) : (
-        <input {...shared} type={field.kind} maxLength={maxLength[field.kind]} className={control} onChange={(event) => onChange(event.target.value)} />
+        <TextInput {...shared} type={field.kind} maxLength={maxLength[field.kind]} className={control} onChange={(event) => onChange(event.target.value)} />
       )}
       {age !== null && age >= 0 && <p className="mt-1 text-sm" aria-live="polite">Age {age}</p>}
       <ErrorText id={`${id}-error`} message={error} />

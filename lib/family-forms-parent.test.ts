@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  afterSending, canChange, createSaveQueue, nextAction, saveNote, displayRows, errorSummary, errorTarget, formsMissing, formStatus, initialValues, isSignedName,
+  afterSending, canChange, createSaveQueue, formsDueLine, requiredLeft, nextAction, saveNote, displayRows, errorSummary, errorTarget, formsMissing, formStatus, initialValues, isSignedName,
   requiredFormCount, returnedCount, type SaveResult,
 } from "../components/portal/forms/parent/logic";
 import { familyForms, formKeys } from "./portal/forms/definition";
@@ -13,12 +13,12 @@ const late = "2026-12-28T23:30:00.000Z";
 test("status is stated in words", () => {
   assert.equal(formStatus("health", none), "Not started");
   assert.equal(formStatus("health", { ...none, draft_updated_at: late }), "Draft saved");
-  assert.equal(formStatus("health", { ...none, own_submitted_at: late, family_submitted_at: late }), "Signed on 28 December 2026");
-  assert.equal(formStatus("about", { ...none, own_submitted_at: early, family_submitted_at: early }), "Sent on 1 December 2026");
-  assert.equal(formStatus("health", { ...none, own_submitted_at: early, family_submitted_at: late }), "Signed on 1 December 2026");
-  assert.equal(formStatus("health", { ...none, family_submitted_at: early }), "Returned by another parent on 1 December 2026");
+  assert.equal(formStatus("health", { ...none, own_submitted_at: late, family_submitted_at: late }), "Signed 28 Dec");
+  assert.equal(formStatus("about", { ...none, own_submitted_at: early, family_submitted_at: early }), "Sent 1 Dec");
+  assert.equal(formStatus("health", { ...none, own_submitted_at: early, family_submitted_at: late }), "Signed 1 Dec");
+  assert.equal(formStatus("health", { ...none, family_submitted_at: early }), "Returned by another parent on 1 Dec");
   assert.equal(formStatus("health", { ...none, draft_updated_at: late, family_submitted_at: early }), "Draft saved");
-  assert.equal(formStatus("health", { ...none, draft_updated_at: late, own_submitted_at: early }), "Signed on 1 December 2026. Change not sent yet");
+  assert.equal(formStatus("health", { ...none, draft_updated_at: late, own_submitted_at: early }), "Signed 1 Dec. Change not sent yet");
 });
 
 test("Faith Moment is never counted", () => {
@@ -196,4 +196,20 @@ test("after sending, offer the next form for that child", () => {
   assert.deepEqual(afterSending(childRows("a", all), "a", "photos"), { next: null, left: 0, faith: true });
   assert.deepEqual(afterSending(childRows("a", [...all, "faith"]), "a", "photos"), { next: null, left: 0, faith: false });
   assert.equal(afterSending([], "a", "photos"), null);
+});
+
+test("the due date shows until that day ends in the UK", () => {
+  const line = "Please return the five forms by Friday 1 January.";
+  assert.equal(formsDueLine("2027-01-01", new Date("2027-01-01T23:59:59Z"), 1, 1), line);
+  assert.equal(formsDueLine("2027-01-01", new Date("2027-01-02T00:00:00Z"), 1, 1), null);
+  assert.equal(formsDueLine("2027-01-01", new Date("2026-12-28T12:00:00Z"), 0, 1), null);
+  assert.match(formsDueLine("2027-01-01", new Date("2026-12-28T12:00:00Z"), 3, 2)!, /five forms for each child by Friday 1 January/);
+  // In summer the UK day ends an hour before the UTC one.
+  assert.ok(formsDueLine("2027-07-01", new Date("2027-07-01T22:59:59Z"), 1, 1));
+  assert.equal(formsDueLine("2027-07-01", new Date("2027-07-01T23:00:00Z"), 1, 1), null);
+});
+
+test("forms left counts required forms for every child", () => {
+  assert.equal(requiredLeft([...childRows("a", ["registration", "faith"]), ...childRows("b")]), 9);
+  assert.equal(requiredLeft([]), 0);
 });

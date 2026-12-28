@@ -38,6 +38,7 @@ CREATE TABLE portal.form_submissions (
   version integer NOT NULL CHECK (version > 0),
   membership_id uuid NOT NULL REFERENCES portal.memberships(id),
   membership_generation bigint NOT NULL,
+  revision bigint NOT NULL CHECK (revision > 0),
   child_name text NOT NULL,
   definition jsonb NOT NULL CHECK (jsonb_typeof(definition) = 'object' AND octet_length(definition::text) <= 65536),
   answers jsonb NOT NULL CHECK (jsonb_typeof(answers) = 'object' AND octet_length(answers::text) <= 65536),
@@ -105,6 +106,15 @@ BEGIN
   IF actor IS NULL THEN RAISE EXCEPTION 'not authorised' USING ERRCODE = '42501'; END IF;
 END $$;
 
+-- One count per parent, child and form across drafts and signatures. It never goes back,
+-- so a page opened before a signature cannot save or sign over it.
+CREATE FUNCTION portal.form_revision(p_child uuid, p_form text, p_membership uuid, p_generation bigint) RETURNS bigint
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, portal, pg_temp AS $$
+  SELECT coalesce(
+    (SELECT d.revision FROM portal.form_drafts d WHERE d.child_id = p_child AND d.form = p_form AND d.membership_id = p_membership AND d.membership_generation = p_generation),
+    (SELECT max(s.revision) FROM portal.form_submissions s WHERE s.child_id = p_child AND s.form = p_form AND s.membership_id = p_membership), 0);
+$$;
+
 CREATE FUNCTION portal.forms_gate(p_subject text)
 RETURNS TABLE(open boolean, privacy_url text, terms_url text)
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, portal, pg_temp AS $$
@@ -154,7 +164,7 @@ DECLARE parent record;
 BEGIN
   parent := portal.require_form_parent(p_subject, p_child);
   IF p_form IS NULL OR p_form <> ALL (portal.form_keys()) THEN RAISE EXCEPTION 'invalid form' USING ERRCODE = '22023'; END IF;
-  RETURN QUERY SELECT c.display_name, d.answers, coalesce(d.revision, 0), own.answers, own.version, own.submitted_at,
+  RETURN QUERY SELECT c.display_name, d.answers, portal.form_revision(p_child, p_form, parent.actor, parent.generation), own.answers, own.version, own.submitted_at,
       (SELECT max(s.submitted_at) FROM portal.form_submissions s WHERE s.child_id = c.id AND s.form = p_form)
     FROM portal.children c
     LEFT JOIN portal.form_drafts d ON d.child_id = c.id AND d.form = p_form AND d.membership_id = parent.actor AND d.membership_generation = parent.generation
@@ -165,7 +175,7 @@ END $$;
 
 CREATE FUNCTION portal.save_form_draft(p_subject text, p_child uuid, p_form text, p_answers jsonb, p_expected_revision bigint) RETURNS bigint
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, portal, pg_temp AS $$
-DECLARE parent record; current_revision bigint;
+DECLARE parent record;
 BEGIN
   parent := portal.require_form_parent(p_subject, p_child);
   IF p_form IS NULL OR p_form <> ALL (portal.form_keys()) OR p_expected_revision IS NULL OR p_answers IS NULL
@@ -176,9 +186,7 @@ BEGIN
   IF NOT FOUND THEN RAISE EXCEPTION 'forms closed' USING ERRCODE = '55000'; END IF;
   -- Serialises with submission, so a late save cannot recreate a submitted draft.
   PERFORM 1 FROM portal.children c WHERE c.id = p_child FOR NO KEY UPDATE;
-  SELECT d.revision INTO current_revision FROM portal.form_drafts d
-    WHERE d.child_id = p_child AND d.form = p_form AND d.membership_id = parent.actor AND d.membership_generation = parent.generation;
-  IF coalesce(current_revision, 0) <> p_expected_revision THEN RAISE EXCEPTION 'draft changed' USING ERRCODE = '40001'; END IF;
+  IF portal.form_revision(p_child, p_form, parent.actor, parent.generation) <> p_expected_revision THEN RAISE EXCEPTION 'draft changed' USING ERRCODE = '40001'; END IF;
   INSERT INTO portal.form_drafts(child_id, family_id, form, membership_id, membership_generation, answers, revision)
     SELECT c.id, c.family_id, p_form, parent.actor, parent.generation, p_answers, p_expected_revision + 1 FROM portal.children c WHERE c.id = p_child
     ON CONFLICT (child_id, form, membership_id) DO UPDATE SET membership_generation = EXCLUDED.membership_generation,
@@ -213,12 +221,15 @@ BEGIN
       WHERE s.child_id = p_child AND s.form = p_form AND s.membership_id = parent.actor)) THEN
     RAISE EXCEPTION 'forms closed' USING ERRCODE = '55000';
   END IF;
-  IF coalesce((SELECT d.revision FROM portal.form_drafts d WHERE d.child_id = p_child AND d.form = p_form
-      AND d.membership_id = parent.actor AND d.membership_generation = parent.generation), 0) <> p_expected_revision THEN
+  IF portal.form_revision(p_child, p_form, parent.actor, parent.generation) <> p_expected_revision THEN
     RAISE EXCEPTION 'draft changed' USING ERRCODE = '40001';
   END IF;
-  INSERT INTO portal.form_submissions(child_id, family_id, form, version, membership_id, membership_generation, child_name, definition, answers, privacy_url, terms_url, signed_name, request_id)
-    SELECT p_child, child.family_id, p_form, coalesce(max(s.version), 0) + 1, parent.actor, parent.generation, child.display_name, p_definition, p_answers, settings.privacy_url, settings.terms_url, signature, p_request
+  -- Signed versions cannot be deleted, so repeated signing has a ceiling far above real use.
+  IF (SELECT count(*) FROM portal.form_submissions s WHERE s.child_id = p_child AND s.form = p_form AND s.membership_id = parent.actor) >= 50 THEN
+    RAISE EXCEPTION 'too many versions' USING ERRCODE = '22023';
+  END IF;
+  INSERT INTO portal.form_submissions(child_id, family_id, form, version, membership_id, membership_generation, revision, child_name, definition, answers, privacy_url, terms_url, signed_name, request_id)
+    SELECT p_child, child.family_id, p_form, coalesce(max(s.version), 0) + 1, parent.actor, parent.generation, p_expected_revision + 1, child.display_name, p_definition, p_answers, settings.privacy_url, settings.terms_url, signature, p_request
       FROM portal.form_submissions s WHERE s.child_id = p_child AND s.form = p_form
     RETURNING id INTO result;
   DELETE FROM portal.form_drafts d WHERE d.child_id = p_child AND d.form = p_form AND d.membership_id = parent.actor;
@@ -278,5 +289,5 @@ BEGIN
     VALUES (actor, target.child_id, CASE WHEN p_seen THEN 'id_seen' ELSE 'id_unseen' END, p_submission, p_index);
   PERFORM pg_notify('portal_changes',json_build_object('kind','child','id',target.child_id)::text);
 END $$;
-REVOKE ALL ON FUNCTION portal.refuse_form_change(), portal.discard_form_drafts(), portal.form_keys(), portal.require_form_parent(text,uuid), portal.forms_gate(text), portal.set_forms_gate(text,boolean,text,text), portal.list_parent_forms(text), portal.read_parent_form(text,uuid,text), portal.save_form_draft(text,uuid,text,jsonb,bigint), portal.submit_form(text,uuid,text,jsonb,jsonb,text,bigint,uuid), portal.list_admin_forms(text), portal.read_admin_child_forms(text,uuid), portal.set_collector_id_seen(text,uuid,integer,boolean) FROM PUBLIC;
+REVOKE ALL ON FUNCTION portal.refuse_form_change(), portal.discard_form_drafts(), portal.form_keys(), portal.require_form_parent(text,uuid), portal.form_revision(uuid,text,uuid,bigint), portal.forms_gate(text), portal.set_forms_gate(text,boolean,text,text), portal.list_parent_forms(text), portal.read_parent_form(text,uuid,text), portal.save_form_draft(text,uuid,text,jsonb,bigint), portal.submit_form(text,uuid,text,jsonb,jsonb,text,bigint,uuid), portal.list_admin_forms(text), portal.read_admin_child_forms(text,uuid), portal.set_collector_id_seen(text,uuid,integer,boolean) FROM PUBLIC;
 COMMIT;

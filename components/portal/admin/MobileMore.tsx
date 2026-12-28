@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 
 export function MobileMore({ section }: { section: string }) {
   const active =
-    section === "staff" || section === "settings" || section === "invoices";
+    section === "staff" || section === "settings" || section === "invoices" || section === "forms";
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -49,6 +49,14 @@ export function MobileMore({ section }: { section: string }) {
           id="admin-more-menu"
           className="absolute bottom-full right-0 mb-3 w-40 rounded-lg border border-[#e3d7c3] bg-[#f8f3ee] p-2 shadow-lg"
         >
+          <Link
+            aria-current={section === "forms" ? "page" : undefined}
+            href="/admin/forms"
+            prefetch={false}
+            className="block rounded-lg px-3 py-3 text-sm font-medium"
+          >
+            Forms
+          </Link>
           <Link
             aria-current={section === "invoices" ? "page" : undefined}
             href="/admin/invoices"

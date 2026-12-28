@@ -12,6 +12,7 @@ import {
   BookOpen,
   Baby,
   MessageSquare,
+  ClipboardList,
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { PortalSessionGuard } from "./PortalSessionGuard";
@@ -29,19 +30,23 @@ type Section =
   | "children"
   | "sessions"
   | "learning"
-  | "messages";
+  | "messages"
+  | "forms";
 export async function PortalShell({
   role,
   userId,
   memberships,
   children,
   section = "home",
+  live = true,
 }: {
   role: "admin" | "parent" | "staff";
   userId: string;
   memberships: { role: "admin" | "parent" | "staff" }[];
   children: ReactNode;
   section?: Section;
+  /** False on a page where a background refresh could replace what is being typed. */
+  live?: boolean;
 }) {
   const attention = await getMessageAttention(role);
   const admin = role === "admin";
@@ -74,6 +79,12 @@ export async function PortalShell({
             label: "Team",
             section: "staff" as const,
             icon: UserRound,
+          },
+          {
+            href: "/admin/forms",
+            label: "Forms",
+            section: "forms" as const,
+            icon: ClipboardList,
           },
           {
             href: "/admin/messages",
@@ -123,6 +134,12 @@ export async function PortalShell({
               icon: BookOpen,
             },
             {
+              href: "/parent/forms",
+              label: "Forms",
+              section: "forms" as const,
+              icon: ClipboardList,
+            },
+            {
               href: "/parent/messages",
               label: "Messages",
               section: "messages" as const,
@@ -137,10 +154,12 @@ export async function PortalShell({
           ]),
   ];
   const current = links.find((link) => link.section === section);
+  // On a phone the home card is the parent's route into forms, which have no tab of their own.
+  const tab = role === "parent" && section === "forms" ? "home" : section;
   return (
-    <div className="min-h-screen bg-[#fef8f3] text-[#06451d] md:pl-[232px]">
+    <div className="group/shell min-h-screen bg-[#fef8f3] text-[#06451d] md:pl-[232px]">
       <PortalSessionGuard userId={userId} />
-      <PortalLiveUpdates role={role} />
+      {live && <PortalLiveUpdates role={role} />}
       <a
         href="#main"
         className="fixed left-4 top-4 z-50 -translate-y-24 rounded-lg bg-[#06451d] px-4 py-3 text-white focus:translate-y-0"
@@ -186,7 +205,7 @@ export async function PortalShell({
       <header className="flex h-16 items-center justify-between gap-3 border-b border-[#e3d7c3] px-5 md:px-10">
         <a
           href={current?.href ?? home}
-          className="min-w-0 truncate font-display text-xl md:text-sm"
+          className="min-h-11 min-w-11 content-center truncate font-display text-xl md:text-sm"
         >
           {role === "parent" && section === "home" ? (
             <>
@@ -215,26 +234,29 @@ export async function PortalShell({
       </header>
       <main
         id="main"
-        className="mx-auto max-w-7xl px-5 py-9 pb-28 md:px-10 md:pb-10"
+        className="mx-auto max-w-7xl px-5 py-9 pb-28 max-md:group-has-[[data-editing]]/shell:pt-3 max-md:group-has-[[data-editing]]/shell:pb-0 md:px-10 md:pb-10"
       >
         {children}
       </main>
+      {/* A form being filled in takes the whole phone screen; "All forms" is the way out. */}
       <nav
         aria-label="Portal"
-        className="fixed inset-x-0 bottom-0 z-20 border-t border-[#e3d7c3] bg-[#f8f3ee] px-2 py-2 md:hidden"
+        data-portal-tabs
+        className="fixed inset-x-0 bottom-0 z-20 border-t border-[#e3d7c3] bg-[#f8f3ee] px-2 py-2 group-has-[[data-editing]]/shell:hidden md:hidden"
       >
         <div className="flex gap-1">
           {links
-            .filter((link) => link.section !== "settings" && (!admin || (link.section !== "staff" && link.section !== "invoices")))
+            // Forms stays off the phone tabs: parents use the home card, admins use More.
+            .filter((link) => link.section !== "settings" && link.section !== "forms" && (!admin || (link.section !== "staff" && link.section !== "invoices")))
             .map((link) => (
               <Link
                 key={link.href}
                 href={link.href}
                 prefetch={false}
                 aria-current={
-                  section === link.section ? "page" : undefined
+                  section === link.section ? "page" : tab === link.section ? "true" : undefined
                 }
-                className={`relative flex min-h-12 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-lg px-1 py-1 text-xs font-medium text-[#1b3022] ${section === link.section ? "bg-[#ecd081]" : ""}`}
+                className={`relative flex min-h-12 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-lg px-1 py-1 text-xs font-medium text-[#1b3022] ${tab === link.section ? "bg-[#ecd081]" : ""}`}
               >
                 <link.icon size={19} className="shrink-0" aria-hidden="true" />
                 {link.label}

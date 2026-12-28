@@ -16,6 +16,8 @@ export const site = {
   standardSessionFee: 60,
   sessionMinutes: 105,
   sessionStartTime: "13:00",
+  /** Shown to parents until this day has passed. From the client's registration form. */
+  familyFormsDue: "2027-01-01",
   maxGroupSize: 4,
   founding: {
     sessionFee: 50,

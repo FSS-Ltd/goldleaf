@@ -12,6 +12,7 @@ import {
   ScheduleSessionForm,
 } from "@/components/portal/learning/AdminLearningForms";
 import { listFamilies } from "@/lib/portal/families";
+import { getFormsGate } from "@/lib/portal/forms/gate";
 import { listChildren } from "@/lib/portal/children";
 import { listSessions } from "@/lib/portal/sessions";
 import { requireRole } from "@/lib/portal/require-role";
@@ -31,7 +32,7 @@ async function AdminChildren({
   const { sessionId: authSessionId } = await auth();
   if (!authSessionId) redirect("/sign-in");
   const actor = { userId: identity.userId, authSessionId };
-  const [families, params] = await Promise.all([listFamilies(), searchParams]);
+  const [families, params, formsGate] = await Promise.all([listFamilies(), searchParams, getFormsGate()]);
   const parsed = z.string().uuid().safeParse(params.family);
   const selected = parsed.success
     ? families.find((family) => family.id === parsed.data)
@@ -72,6 +73,22 @@ async function AdminChildren({
                   familyId={selected.id}
                   requestId={randomUUID()}
                 />
+                {formsGate && children.length > 0 && (
+                  <ul className="mt-5 divide-y divide-[#e3d7c3] text-sm">
+                    {children.map((child) => (
+                      <li key={child.id} className="flex items-center justify-between gap-4">
+                        <span>{child.display_name}</span>
+                        <Link
+                          href={`/admin/forms/${child.id}`}
+                          prefetch={false}
+                          className="inline-flex min-h-11 items-center underline"
+                        >
+                          Forms<span className="sr-only"> for {child.display_name}</span>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </section>
               <section className="rounded-[14px] border border-[#e3d7c3] bg-[#f6eee2] p-6">
                 <h2 className="!text-xl">Schedule a session</h2>

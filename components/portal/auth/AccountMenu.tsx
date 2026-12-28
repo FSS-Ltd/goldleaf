@@ -1,7 +1,6 @@
 "use client";
 
 import { useClerk, useUser } from "@clerk/nextjs";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { signOutAndClearPaymentStorage } from "@/lib/portal/payment-storage";
 import { portalRoleLinks, type PortalRole } from "@/lib/portal/role-links";
@@ -15,7 +14,6 @@ export function AccountMenu({
   roles?: PortalRole[];
   currentRole?: PortalRole;
 }) {
-  const router = useRouter();
   const { user } = useUser();
   const { signOut } = useClerk();
   const [error, setError] = useState("");
@@ -59,10 +57,8 @@ export function AccountMenu({
               () => signOut(),
               () => sessionStorage,
             )
-              .then(() => {
-                router.push("/sign-in");
-                router.refresh();
-              })
+              // A full load, because client navigation keeps earlier private pages in memory.
+              .then(() => window.location.replace("/sign-in"))
               .catch(() =>
                 setError(
                   "Sign-out or local cleanup could not be confirmed. Please check your session before continuing.",

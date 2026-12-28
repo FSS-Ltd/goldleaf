@@ -69,7 +69,7 @@ Form keys: `registration`, `collection`, `health`, `about`, `photos`, `faith`. A
 | `set_forms_gate(subject, open, privacy, terms)` | admin | https links only, logged |
 | `list_parent_forms(subject)` | parent | One row per own child and form: draft time, own submitted time, family submitted time |
 | `read_parent_form(subject, child, form)` | parent of the child | Own draft and revision, own latest submission |
-| `save_form_draft(subject, child, form, answers, expected_revision)` | parent of the child | Returns the new revision. `40001` if stale |
+| `save_form_draft(subject, child, form, answers, expected_revision)` | parent of the child | Returns the new revision. `40001` if stale. Revisions run on across signatures, so a page opened before signing cannot overwrite it |
 | `submit_form(subject, child, form, definition, answers, signed_name, expected_revision, request_id)` | parent of the child | Locks the child, assigns the next version, deletes the draft, notifies. Repeating a request ID returns the first result only for the same signer, child, form, answers and name |
 | `list_admin_forms(subject)` | admin | One row per child and form: latest version, time, whether a draft exists |
 | `read_admin_child_forms(subject, child)` | admin | Every submission, newest first, with ID checks. Logged |
@@ -88,6 +88,8 @@ All follow the existing pattern: `SECURITY DEFINER`, pinned `search_path`, subje
 |---|---|
 | Migration not applied | Gate reads as closed. No link on the parent home page. Other pages unaffected |
 | Two tabs, stale draft | Save refused, typed values kept, parent told to reload |
+| Old tab after signing | Save and sign refused, parent told the form was already signed |
+| Save landed but its reply was lost | The same save is sent again and recognised, then newer answers follow |
 | Lost response after signing | Same request ID returns the first result |
 | Access removed while typing | Save and submit refused |
 | Validation error | Every typed value returned, first error focused |
@@ -103,7 +105,7 @@ Open for the client before opening the forms: approve the portal privacy notice 
 ## Rollout
 
 1. Merge the schema and its tests. This does not change any database.
-2. With explicit approval: take a Neon snapshot, apply 0024, then the grants. Development first. (0021, which it needs, was applied to production on 28 December 2026.)
+2. Done on 28 December 2026, with the user's approval: 0021 to production, then 0024 and its grants to development and production. Restore points: snapshot `before-0021-2026-12-28` and branch `backup-before-0024-2026-12-28`.
 3. Merge the parent and admin screens. They stay closed.
 4. Admin opens the forms after the notice and terms are published.
 

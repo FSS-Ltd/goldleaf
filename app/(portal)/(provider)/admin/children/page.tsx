@@ -12,6 +12,7 @@ import {
   ScheduleSessionForm,
 } from "@/components/portal/learning/AdminLearningForms";
 import { listFamilies } from "@/lib/portal/families";
+import { getFormsGate } from "@/lib/portal/forms/gate";
 import { listChildren } from "@/lib/portal/children";
 import { listSessions } from "@/lib/portal/sessions";
 import { requireRole } from "@/lib/portal/require-role";
@@ -31,7 +32,7 @@ async function AdminChildren({
   const { sessionId: authSessionId } = await auth();
   if (!authSessionId) redirect("/sign-in");
   const actor = { userId: identity.userId, authSessionId };
-  const [families, params] = await Promise.all([listFamilies(), searchParams]);
+  const [families, params, formsGate] = await Promise.all([listFamilies(), searchParams, getFormsGate()]);
   const parsed = z.string().uuid().safeParse(params.family);
   const selected = parsed.success
     ? families.find((family) => family.id === parsed.data)
@@ -72,7 +73,7 @@ async function AdminChildren({
                   familyId={selected.id}
                   requestId={randomUUID()}
                 />
-                {children.length > 0 && (
+                {formsGate && children.length > 0 && (
                   <ul className="mt-5 divide-y divide-[#e3d7c3] text-sm">
                     {children.map((child) => (
                       <li key={child.id} className="flex items-center justify-between gap-4">

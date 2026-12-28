@@ -29,8 +29,8 @@ INSERT INTO portal.memberships(subject,role,family_id) VALUES
 INSERT INTO portal.staff_family_assignments(staff_id,family_id) SELECT id,'61000000-0000-4000-8000-000000000001' FROM portal.memberships WHERE subject='forms-staff';
 SELECT portal.revoke_membership('forms-admin',(SELECT id FROM portal.memberships WHERE subject='forms-gone'));
 
-SELECT pg_temp.ok(NOT EXISTS(SELECT 1 FROM unnest(ARRAY['portal.forms_gate(text)','portal.set_forms_gate(text,boolean,text,text)','portal.list_parent_forms(text)','portal.read_parent_form(text,uuid,text)','portal.save_form_draft(text,uuid,text,jsonb,bigint)','portal.submit_form(text,uuid,text,jsonb,jsonb,text,bigint,uuid)','portal.list_admin_forms(text)','portal.read_admin_child_forms(text,uuid)','portal.set_collector_id_seen(text,uuid,integer,boolean)','portal.require_form_parent(text,uuid)','portal.form_keys()','portal.refuse_form_change()','portal.discard_form_drafts()']) f WHERE has_function_privilege('public',f,'EXECUTE')),'PUBLIC execute');
-SELECT pg_temp.ok(NOT has_function_privilege('forms_runtime_test','portal.require_form_parent(text,uuid)','EXECUTE') AND NOT has_function_privilege('forms_runtime_test','portal.form_keys()','EXECUTE'),'internal helper granted');
+SELECT pg_temp.ok(NOT EXISTS(SELECT 1 FROM unnest(ARRAY['portal.forms_gate(text)','portal.set_forms_gate(text,boolean,text,text)','portal.list_parent_forms(text)','portal.read_parent_form(text,uuid,text)','portal.save_form_draft(text,uuid,text,jsonb,bigint)','portal.submit_form(text,uuid,text,jsonb,jsonb,text,bigint,uuid)','portal.list_admin_forms(text)','portal.read_admin_child_forms(text,uuid)','portal.set_collector_id_seen(text,uuid,integer,boolean)','portal.require_form_parent(text,uuid)','portal.form_keys()','portal.refuse_form_change()','portal.discard_form_drafts()','portal.form_revision(uuid,text,uuid,bigint)']) f WHERE has_function_privilege('public',f,'EXECUTE')),'PUBLIC execute');
+SELECT pg_temp.ok(NOT has_function_privilege('forms_runtime_test','portal.require_form_parent(text,uuid)','EXECUTE') AND NOT has_function_privilege('forms_runtime_test','portal.form_keys()','EXECUTE') AND NOT has_function_privilege('forms_runtime_test','portal.form_revision(uuid,text,uuid,bigint)','EXECUTE'),'internal helper granted');
 SELECT pg_temp.ok(NOT EXISTS(SELECT 1 FROM unnest(ARRAY['form_settings','form_drafts','form_submissions','form_id_checks','form_access_log']) t, unnest(ARRAY['SELECT','INSERT','UPDATE','DELETE','TRUNCATE']) p WHERE has_table_privilege('forms_runtime_test','portal.'||t,p)),'table privilege');
 
 SET LOCAL ROLE forms_runtime_test;
@@ -112,7 +112,10 @@ SELECT pg_temp.expect('22023',format($q$SELECT pg_temp.submit(%L,%L,%L,%L,%L,0,'
   ('forms-a','62000000-0000-4000-8000-000000000002','health','{"allergy":"eggs"}','A Parent'),
   ('forms-b','62000000-0000-4000-8000-000000000001','health','{"allergy":"eggs"}','A Parent'),
   ('forms-other','62000000-0000-4000-8000-000000000003','health','{"allergy":"eggs"}','A Parent')) v(s,c,f,a,n);
-SELECT pg_temp.ok((SELECT draft_revision=0 AND draft_answers IS NULL AND submitted_version=1 AND submitted_answers='{"allergy":"eggs"}' AND submitted_at=family_submitted_at FROM portal.read_parent_form('forms-a','62000000-0000-4000-8000-000000000001','health')),'own submission');
+-- A page opened before the signature cannot save or sign over it.
+SELECT pg_temp.expect('40001',format($q$SELECT portal.save_form_draft('forms-a','62000000-0000-4000-8000-000000000001','health','{"allergy":"none"}',%s)$q$,r)) FROM generate_series(0,2) r;
+SELECT pg_temp.expect('40001',format($q$SELECT pg_temp.submit('forms-a','62000000-0000-4000-8000-000000000001','health','{"allergy":"none"}','A Parent',%s,'63000000-0000-4000-8000-000000000014')$q$,r)) FROM generate_series(0,2) r;
+SELECT pg_temp.ok((SELECT draft_revision=3 AND draft_answers IS NULL AND submitted_version=1 AND submitted_answers='{"allergy":"eggs"}' AND submitted_at=family_submitted_at FROM portal.read_parent_form('forms-a','62000000-0000-4000-8000-000000000001','health')),'own submission');
 SELECT pg_temp.ok((SELECT submitted_answers IS NULL AND submitted_version IS NULL AND submitted_at IS NULL AND draft_answers IS NULL AND family_submitted_at IS NOT NULL FROM portal.read_parent_form('forms-b','62000000-0000-4000-8000-000000000001','health')),'sibling parent sees answers');
 SELECT pg_temp.ok((SELECT own_submitted_at IS NULL AND family_submitted_at IS NOT NULL FROM portal.list_parent_forms('forms-b') WHERE child_id='62000000-0000-4000-8000-000000000001' AND form='health'),'sibling parent list');
 SELECT pg_temp.ok((SELECT bool_and(family_submitted_at IS NULL) FROM portal.list_parent_forms('forms-other')),'other family list');
@@ -128,7 +131,7 @@ SELECT pg_temp.submit('forms-b','62000000-0000-4000-8000-000000000001','collecti
 SELECT pg_temp.submit('forms-a','62000000-0000-4000-8000-000000000001','photos','{"web":"yes"}','A Parent',0,'63000000-0000-4000-8000-000000000009');
 
 -- Withdrawal works when closed, for photos and faith the caller already signed.
-SELECT portal.save_form_draft('forms-a','62000000-0000-4000-8000-000000000001','photos','{"web":"no"}',0);
+SELECT portal.save_form_draft('forms-a','62000000-0000-4000-8000-000000000001','photos','{"web":"no"}',1);
 SELECT portal.set_forms_gate('forms-admin',false,NULL,NULL);
 SELECT pg_temp.ok((SELECT NOT open AND privacy_url='https://example.test/privacy' AND terms_url='https://example.test/terms' FROM portal.forms_gate('forms-a')),'links kept');
 SELECT pg_temp.expect('55000',$q$SELECT portal.save_form_draft('forms-a','62000000-0000-4000-8000-000000000001','photos','{}',1)$q$);
@@ -138,7 +141,7 @@ SELECT pg_temp.expect('55000',format($q$SELECT pg_temp.submit(%L,%L,%L,'{}','A P
   ('forms-a','62000000-0000-4000-8000-000000000001','faith'),
   ('forms-a','62000000-0000-4000-8000-000000000001','health')) v(s,c,f);
 SELECT pg_temp.expect('40001',$q$SELECT pg_temp.submit('forms-a','62000000-0000-4000-8000-000000000001','photos','{"web":"no"}','A Parent',0,'63000000-0000-4000-8000-000000000010')$q$);
-SELECT pg_temp.submit('forms-a','62000000-0000-4000-8000-000000000001','photos','{"web":"no"}','A Parent',1,'63000000-0000-4000-8000-000000000010');
+SELECT pg_temp.submit('forms-a','62000000-0000-4000-8000-000000000001','photos','{"web":"no"}','A Parent',2,'63000000-0000-4000-8000-000000000010');
 SELECT pg_temp.ok((SELECT submitted_version=2 AND submitted_answers='{"web":"no"}' FROM portal.read_parent_form('forms-a','62000000-0000-4000-8000-000000000001','photos')),'withdrawal');
 SELECT pg_temp.ok(pg_temp.submit('forms-a','62000000-0000-4000-8000-000000000001','health','{"allergy":"eggs"}','A Parent',2,'63000000-0000-4000-8000-000000000003')=:'first_id','replay after close');
 SELECT portal.set_forms_gate('forms-admin',true,'https://example.test/privacy','https://example.test/terms');
@@ -191,7 +194,7 @@ SELECT pg_temp.expect('55000',q) FROM unnest(ARRAY[
   'DELETE FROM portal.form_submissions',
   'TRUNCATE portal.form_submissions CASCADE']) q;
 -- Table constraints hold without the functions.
-SELECT pg_temp.expect('23514',format('INSERT INTO portal.form_submissions(child_id,family_id,form,version,membership_id,membership_generation,child_name,definition,answers,privacy_url,terms_url,signed_name,request_id) SELECT child_id,family_id,%L,99,membership_id,0,child_name,definition,answers,privacy_url,terms_url,%L,gen_random_uuid() FROM portal.form_submissions LIMIT 1',f,n))
+SELECT pg_temp.expect('23514',format('INSERT INTO portal.form_submissions(child_id,family_id,form,version,membership_id,membership_generation,revision,child_name,definition,answers,privacy_url,terms_url,signed_name,request_id) SELECT child_id,family_id,%L,99,membership_id,0,1,child_name,definition,answers,privacy_url,terms_url,%L,gen_random_uuid() FROM portal.form_submissions LIMIT 1',f,n))
   FROM (VALUES ('about','Name'),('health',NULL),('health',' Name '),('bogus','Name')) v(f,n);
 SELECT pg_temp.expect('23503',$q$INSERT INTO portal.form_drafts(child_id,family_id,form,membership_id,membership_generation,answers,revision) SELECT '62000000-0000-4000-8000-000000000001','61000000-0000-4000-8000-000000000002','health',id,0,'{}',1 FROM portal.memberships WHERE subject='forms-other'$q$);
 SELECT pg_temp.expect('23514',$q$UPDATE portal.form_settings SET open=true,privacy_url=NULL$q$);
@@ -227,5 +230,9 @@ SELECT pg_temp.expect('40001',$q$SELECT portal.save_form_draft('forms-back','620
 SELECT pg_temp.expect('40001',$q$SELECT pg_temp.submit('forms-back','62000000-0000-4000-8000-000000000001','registration','{}','Back Parent',2,'63000000-0000-4000-8000-000000000012')$q$);
 SELECT pg_temp.ok(portal.save_form_draft('forms-back','62000000-0000-4000-8000-000000000001','registration','{"new":true}',0)=1,'restart revision');
 SELECT pg_temp.ok((SELECT draft_answers='{"new":true}' FROM portal.read_parent_form('forms-back','62000000-0000-4000-8000-000000000001','registration')),'new draft');
+-- One parent can sign a form 50 times. The other parent is not affected.
+SELECT count(pg_temp.submit('forms-other','62000000-0000-4000-8000-000000000003','faith','{}','Other Parent',n,gen_random_uuid()::text)) FROM generate_series(0,49) n;
+SELECT pg_temp.expect('22023',$q$SELECT pg_temp.submit('forms-other','62000000-0000-4000-8000-000000000003','faith','{}','Other Parent',50,gen_random_uuid()::text)$q$);
+SELECT pg_temp.submit('forms-other','62000000-0000-4000-8000-000000000003','photos','{}','Other Parent',0,gen_random_uuid()::text);
 RESET ROLE;
 ROLLBACK;

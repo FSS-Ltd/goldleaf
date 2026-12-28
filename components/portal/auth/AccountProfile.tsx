@@ -3,7 +3,6 @@ import { PortalLoading } from "@/components/portal/loading/PortalLoading";
 
 import { useClerk, useSession, useUser } from "@clerk/nextjs";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { clearPaymentStorage, signOutAndClearPaymentStorage } from "@/lib/portal/payment-storage";
 import { useEffect, useState, type FormEvent } from "react";
 import { AccountVerificationPanel } from "./AccountVerificationPanel";
@@ -35,7 +34,6 @@ export function AccountProfile() {
 function AccountProfileContent() {
   const flow = useAccountProfile();
   const { signOut } = useClerk();
-  const router = useRouter();
   const [signOutError, setSignOutError] = useState("");
   if (!flow.isLoaded) return <PortalLoading label="Loading your account…" variant="profile" contentOnly />;
   if (!flow.user) return <p>Please <Link className="underline" href="/sign-in">sign in</Link> to view your account.</p>;
@@ -73,7 +71,7 @@ function AccountProfileContent() {
           <button className={button} disabled={flow.pending}>Update password</button>
         </form>
       </section>
-      <button type="button" onClick={() => void signOutAndClearPaymentStorage(() => signOut(), () => sessionStorage).then(() => { router.push("/sign-in"); router.refresh(); }).catch(() => setSignOutError("Could not sign out. Please try again."))} className="text-sm font-medium text-[#9e2a2b] underline">Sign out</button>
+      <button type="button" onClick={() => void signOutAndClearPaymentStorage(() => signOut(), () => sessionStorage).then(() => window.location.replace("/sign-in")).catch(() => setSignOutError("Could not sign out. Please try again."))} className="text-sm font-medium text-[#9e2a2b] underline">Sign out</button>
       {signOutError && <p role="alert" className="text-sm">{signOutError}</p>}
     </div>
   </div>;

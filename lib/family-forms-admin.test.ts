@@ -88,6 +88,8 @@ test("ID ticks map to collector positions and need every matching form to count"
   const item = fact([first, second], "collectors");
   assert.equal(item.differs, false);
   assert.doesNotMatch(text(item), /"Seen"/);
+  const newestSeen = sub("collection", dad, 2, two, { id_seen_indexes: [0, 1] });
+  assert.doesNotMatch(text(fact([sub("collection", mum, 1, two), newestSeen], "collectors")), /"Seen"/);
 });
 
 test("changed collectors and password are detected without exposing the password", () => {

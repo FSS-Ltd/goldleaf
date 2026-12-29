@@ -2,10 +2,13 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { AddChildOutcome } from "../components/portal/forms/parent/AddChild";
 import { FormList, type ListRow } from "../components/portal/forms/parent/FormList";
 import { FormsCard } from "../components/portal/forms/parent/FormsCard";
-import { addChildMessages, addChildReason } from "../components/portal/forms/parent/logic";
+import { addChildMessages, addChildReason, type AddChildReason } from "../components/portal/forms/parent/logic";
 import { formKeys } from "./portal/forms/definition";
+import { ownChildInput } from "./portal/learning-schemas";
+import { onPhoneTabs } from "./portal/role-links";
 
 const rows: ListRow[] = formKeys.map((form) => ({
   child_id: "child-1", child_name: "Sam Test", form,
@@ -22,8 +25,8 @@ const filled = (html: string) => (html.match(/btn-primary|bg-\[#06451d\] px-6/g)
 
 test("the home card asks a parent with no child to add one, only while forms are open", () => {
   const html = card({ open: true, rows: [], noChild: true });
-  assert.match(html, /Add your child, then fill in the forms Goldleaf needs\./);
-  assert.match(html, /href="\/parent\/forms"[^>]*>Fill in your forms/);
+  assert.match(html, /There are six forms to fill in, one of them optional\./);
+  assert.match(html, /href="\/parent\/forms"[^>]*>Add your child/);
   assert.equal(card({ open: false, rows: [], noChild: true }), "");
 });
 
@@ -39,6 +42,7 @@ test("no child and open: one panel with a labelled name field", () => {
   assert.match(html, /maxLength="120"/i);
   assert.match(html, /<input type="hidden" name="familyId" value="family-1"\/>/);
   assert.match(html, /Add child and start forms/);
+  assert.match(html, /Next come six forms, one of them optional\. Your answers save as you go\./);
   assert.doesNotMatch(html, /Goldleaf needs to add your child/);
   assert.equal(filled(html), 1);
 });
@@ -61,6 +65,7 @@ test("with children, adding another is a closed disclosure and the only filled b
   assert.match(html, /<details[^>]*><summary[^>]*>Add another child<\/summary>/);
   assert.doesNotMatch(html, /<details[^>]* open/);
   assert.match(html, /Only add a child who is not listed above\./);
+  assert.match(html, /class="btn btn-ghost"[^>]*>Add child</);
   assert.match(html, /id="pack-child-1" tabindex="-1"/i);
   assert.equal(filled(html), 1);
   assert.doesNotMatch(list({ open: false, rows, add }), /Add another child/);
@@ -81,4 +86,42 @@ test("each refusal has its own message", () => {
   for (const [error, reason] of cases) assert.equal(addChildReason(error), reason);
   assert.equal(new Set(Object.values(addChildMessages)).size, 6);
   assert.match(addChildMessages.missing, /message/);
+});
+
+test("the home card lists each child once there is more than one", () => {
+  const second = rows.map((row) => ({ ...row, child_id: "child-2", child_name: "Rosie Test", family_submitted_at: "2026-12-01T10:00:00Z" }));
+  const html = card({ open: true, rows: [...rows, ...second] });
+  assert.equal(html.match(/<li/g)?.length, 2);
+  assert.match(html, />Sam Test<\/span><span[^>]*>5 to return</);
+  assert.match(html, />Rosie Test<\/span><span[^>]*>All returned</);
+  assert.match(card({ open: true, rows }), /5 forms still to return\./);
+  assert.doesNotMatch(card({ open: true, rows }), /<li/);
+});
+
+test("a name needs a letter in any script", () => {
+  const ok = (name: string) => ownChildInput.safeParse({ familyId: "10000000-0000-4000-8000-000000000001", name }).success;
+  for (const name of ["Ольга", "Zoë", " 李明 "]) assert.equal(ok(name), true, name);
+  for (const name of ["", "   ", "\u200b\u200b", "\u2060", "123", "a".repeat(121)]) assert.equal(ok(name), false, JSON.stringify(name));
+});
+
+test("each failure is shown where it belongs", () => {
+  const show = (reason: AddChildReason) => renderToStaticMarkup(createElement(AddChildOutcome, {
+    error: { ok: false, reason, message: addChildMessages[reason] }, first: true, pending: false,
+  }));
+  assert.doesNotMatch(show("invalid"), /full name|parent\/messages/);
+  for (const reason of ["access", "failed"] as const) {
+    assert.match(show(reason), /<p role="alert"[^>]*>We could not.*<button/);
+    assert.doesNotMatch(show(reason), /parent\/messages/);
+  }
+  for (const reason of ["closed", "limit", "missing"] as const) {
+    assert.doesNotMatch(show(reason), /<button/);
+    assert.match(show(reason), /class="btn btn-primary[^>]*href="\/parent\/messages"|href="\/parent\/messages"[^>]*>Send Goldleaf a message/);
+  }
+});
+
+test("parents get a Forms phone tab, admins keep it under More", () => {
+  assert.equal(onPhoneTabs("parent", "forms"), true);
+  assert.equal(onPhoneTabs("admin", "forms"), false);
+  assert.equal(onPhoneTabs("admin", "messages"), true);
+  assert.equal(onPhoneTabs("parent", "settings"), false);
 });

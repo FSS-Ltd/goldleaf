@@ -3,7 +3,7 @@ import { z } from "zod";
 import { addChildReason, type AddChildReason } from "../../components/portal/forms/parent/logic";
 import { requirePortalIdentity } from "./access";
 import { portalDatabase } from "./database";
-import { childInput, childRow, uuid, uuidResult, type Child } from "./learning-schemas";
+import { childInput, childRow, ownChildInput, uuid, uuidResult, type Child } from "./learning-schemas";
 
 export async function createChild(input: unknown): Promise<string> {
   const value = childInput.parse(input);
@@ -19,7 +19,7 @@ export class AddChildError extends Error {
 
 /** A parent adding their own child. The database decides whether they may. */
 export async function addOwnChild(input: unknown): Promise<string> {
-  const value = z.object({ familyId: uuid, name: z.string().trim().min(1).max(120) }).strict().safeParse(input);
+  const value = ownChildInput.safeParse(input);
   if (!value.success) throw new AddChildError("invalid");
   const { userId } = await requirePortalIdentity();
   try {

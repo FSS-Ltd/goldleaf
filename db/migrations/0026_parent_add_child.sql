@@ -10,6 +10,11 @@ CREATE FUNCTION portal.add_own_child(p_subject text, p_family uuid, p_name text)
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, portal, pg_temp AS $$
 DECLARE actor uuid; child_name text := btrim(p_name, E' \t\r\n'); result uuid;
 BEGIN
+  -- Unlocked, so an outsider can never hold or wait on another family's row.
+  IF NOT EXISTS (SELECT 1 FROM portal.memberships m
+    WHERE m.subject = p_subject AND m.role = 'parent' AND m.family_id = p_family AND m.revoked_at IS NULL) THEN
+    RAISE EXCEPTION 'not authorised' USING ERRCODE = '42501';
+  END IF;
   -- Family before membership, as removal does, so the two cannot deadlock.
   -- The family lock also runs two parents adding at once one after the other.
   PERFORM 1 FROM portal.families f WHERE f.id = p_family FOR NO KEY UPDATE;

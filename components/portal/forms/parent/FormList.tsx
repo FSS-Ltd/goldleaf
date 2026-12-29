@@ -2,7 +2,7 @@ import { Check, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { site } from "../../../../content/site";
 import { familyForms, formKeys, type FormKey } from "../../../../lib/portal/forms/definition";
-import { formsDueLine, formStatus, nextAction, requiredLeft, returnedCount } from "./logic";
+import { formsDueLine, formStatus, nextAction, requiredFormCount, requiredLeft, returnedCount } from "./logic";
 import { AddChild, type AddChildProps } from "./AddChild";
 import { PackHeader } from "./PackHeader";
 
@@ -108,7 +108,9 @@ export function FormList({ open, rows, add }: { open: boolean | null; rows: List
         </>
       )}
       {/* One place in the tree for both states, so it can move focus to the new child's forms. */}
-      {open && add && <AddChild {...add} first={rows.length === 0} />}
+      {open && add && (
+        <AddChild {...add} first={rows.length === 0} due={formsDueLine(site.familyFormsDue, new Date(), requiredFormCount, 1)} />
+      )}
     </div>
   );
 }

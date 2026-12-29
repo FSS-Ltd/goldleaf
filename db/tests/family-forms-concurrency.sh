@@ -54,7 +54,21 @@ overlap "$(add e 'New Child')" "$(add f 'new  child')"
 [ "$(head -1 "$tmp_dir/first")" = "$(head -1 "$tmp_dir/second")" ]
 [ "$(psql_test -c "SELECT count(*) FROM portal.children WHERE family_id='$family' AND lower(display_name)='new child'")" = 1 ]
 
-# Removal and adding wait for each other without deadlock.
+# An outsider is refused at once, without waiting for the family lock.
+rm -f "$tmp_dir/input"
+mkfifo "$tmp_dir/input"
+psql_test <"$tmp_dir/input" >"$tmp_dir/first" 2>&1 &
+holder=$!
+exec 3>"$tmp_dir/input"
+printf '%s\n' 'BEGIN;' "SELECT 1 FROM portal.families WHERE id='$family' FOR UPDATE;" '\echo first_locked' >&3
+wait_for grep -q first_locked "$tmp_dir/first"
+if PGOPTIONS='-c lock_timeout=1s' psql_test -c "$(add nobody 'Outsider Child')" >"$tmp_dir/second" 2>&1; then echo 'Outsider added a child' >&2; exit 1; fi
+grep -q 'not authorised' "$tmp_dir/second"
+printf '%s\n' 'COMMIT;' '\q' >&3
+exec 3>&-
+wait "$holder"
+
+# Removal and adding wait for each other, and a removed parent is refused.
 overlap "$(remove e)" "$(add e 'Late Child')"
 [ "$second_status" != 0 ]
 grep -q 'not authorised' "$tmp_dir/second"

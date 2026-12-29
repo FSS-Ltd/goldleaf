@@ -7,13 +7,17 @@ import { PortalLoading } from "@/components/portal/loading/PortalLoading";
 import { PortalShell } from "@/components/portal/PortalShell";
 import { getFormsGate } from "@/lib/portal/forms/gate";
 import { listParentForms } from "@/lib/portal/forms/parent";
-import { parentChildren } from "@/lib/portal/parent-children";
+import { readFamily } from "@/lib/portal/families";
+import { requireRole } from "@/lib/portal/require-role";
 import { addChild } from "./actions";
 
 export const metadata = { title: "Family forms", robots: { index: false, follow: false } };
 
 async function Forms() {
-  const { identity, memberships, families } = await parentChildren();
+  const { identity, memberships } = await requireRole("parent");
+  const families = await Promise.all(
+    memberships.filter((membership) => membership.role === "parent").map((membership) => readFamily(membership.family_id)),
+  );
   const { sessionId } = await auth();
   if (!sessionId) redirect("/sign-in");
   const gate = await getFormsGate();
@@ -27,7 +31,7 @@ async function Forms() {
         add={{
           action: addChild,
           actor: { userId: identity.userId, authSessionId: sessionId },
-          families: families.flatMap(({ family }) => (family ? [{ id: family.id, name: family.display_name }] : [])),
+          families: families.flatMap((family) => (family ? [{ id: family.id, name: family.display_name }] : [])),
         }}
       />
     </PortalShell>

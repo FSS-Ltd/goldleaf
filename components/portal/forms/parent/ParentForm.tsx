@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, type FocusEvent, type FormEvent } from "react";
 import type { Answers } from "../../../../lib/portal/forms/answers";
-import { familyForms, signatureConfirmation, type FormDefinition } from "../../../../lib/portal/forms/definition";
+import { familyForms, hasAgreed, signatureConfirmation, type FormDefinition } from "../../../../lib/portal/forms/definition";
 import { AnswerSections, changeHere, Notes } from "./Answers";
 import { control, ErrorText, RowsInput, secondary, SimpleInput } from "./Field";
 import {
@@ -166,6 +166,7 @@ function Editor({
   const last = form.sections.length;
   const dirty = JSON.stringify(values) !== savedJson;
   const parental = signatureConfirmation(form);
+  const privacyLink = privacyUrl && <a href={privacyUrl} target="_blank" rel="noreferrer" className="inline-flex min-h-12 items-center underline underline-offset-4">Privacy notice (opens in a new tab)</a>;
 
   function persist() {
     // No drafts while closed, and an earlier failed save must not then stop a consent change being signed.
@@ -197,7 +198,7 @@ function Editor({
     const onPop = (event: PopStateEvent) => {
       const state: unknown = event.state;
       const next = typeof state === "object" && state && "formStep" in state ? Number(state.formStep) : 0;
-      setStep(Math.min(Math.max(next, 0), last));
+      setStep(hasAgreed(form, latest.current) ? Math.min(Math.max(next, 0), last) : 0);
       setFocus({ path: "heading" });
       void persistRef.current();
     };
@@ -209,7 +210,7 @@ function Editor({
       // Leaving by a portal link does not fire beforeunload, so save on the way out.
       void persistRef.current();
     };
-  }, [last]);
+  }, [form, last]);
 
   const shownStep = useRef(0);
   useEffect(() => {
@@ -248,6 +249,10 @@ function Editor({
   }
 
   function go(next: number, path = "heading") {
+    if (next > 0 && !hasAgreed(form, latest.current)) {
+      setErrors({ agree: "Tick the box to agree before you carry on." });
+      return setFocus({ path: "agree" });
+    }
     if (next !== step) {
       window.history.pushState({ formStep: next }, "");
       setStep(next);
@@ -352,6 +357,7 @@ function Editor({
         {section ? (
           <div key={section.id} className="space-y-5">
             {section.intro && <p className="text-base">{section.intro}</p>}
+            {section.id === "agreement" && privacyLink}
             {visibleFields(form, step, values).map((field) =>
               field.kind === "rows" ? (
                 <RowsInput
@@ -410,7 +416,7 @@ function Editor({
             <Notes form={form} />
             {(privacyUrl || termsUrl) && (
               <p className="flex flex-wrap gap-x-5 text-base">
-                {privacyUrl && <a href={privacyUrl} target="_blank" rel="noreferrer" className="inline-flex min-h-12 items-center underline underline-offset-4">Privacy notice (opens in a new tab)</a>}
+                {privacyLink}
                 {termsUrl && <a href={termsUrl} target="_blank" rel="noreferrer" className="inline-flex min-h-12 items-center underline underline-offset-4">Terms and conditions (opens in a new tab)</a>}
               </p>
             )}
@@ -472,7 +478,7 @@ function Editor({
         )}
         <div className="flex items-center justify-between gap-3">
           <p role="status" className="text-sm text-[#35594a]">
-            {saveNote({ saving: saveState.status === "saving", unsaved: dirty || saveState.status === "error", savedAt, open })}
+            {saveNote({ saving: saveState.status === "saving", unsaved: dirty || saveState.status === "error", savedAt, open, agreed: hasAgreed(form, values) })}
           </p>
           {open && <button type="button" className={quiet} disabled={busy} onClick={() => void finishLater()}>Save and finish later</button>}
         </div>

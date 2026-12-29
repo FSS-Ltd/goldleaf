@@ -11,9 +11,17 @@ Content
 - [ ] Confirm the founding offer wording: ages 2 to 4 only, 5 places, 50 pounds a session until Easter 2027, then 56 pounds a session. The admin family workspace implements founding selection and release; see the [database runbook](../db/README.md). The wording still needs client confirmation.
 - [ ] Confirm whether singing is part of Goldleaf or Orah Vocal Coaching (open question in the business plan).
 - [ ] Privacy notice approved by the client. Check whether ICO registration is needed.
-- [ ] Family forms: an approved portal privacy notice covering health and faith information, at an https link. The current public notice covers enquiries only. Forms stay closed until this is entered at `/admin/forms`.
-- [ ] Family forms: published Terms and Conditions, at an https link. Form 1 asks parents to agree to them.
-- [ ] Family forms: how long to keep signed forms after a child leaves, and who may erase one.
+- [ ] Family forms: client approval of the families' part of `/privacy` and of `/terms`.
+- [x] Family forms: the address for the Terms, given by the user on 29 December 2026 (`content/site.ts`, `legal`).
+- [ ] Family forms: the company number for the Terms (`content/site.ts`, `legal`), and check the company name is exactly as registered.
+- [ ] Add the town and postcode to the address at `/admin/billing-settings`. Invoices use it, and it holds only the street.
+- [ ] Family forms: a contact telephone number for the Terms, if Goldleaf has one.
+- [ ] Family forms: before each child's first session, email the parent the Terms and the agreed fee. The law asks for a copy they can keep.
+- [ ] A short written policy on how Goldleaf handles safeguarding information. The privacy notice relies on a legal condition that needs one.
+- [ ] Check the supplier agreements (Vercel, Clerk, Resend, Neon) apply to the plans in use.
+- [ ] Family forms: once the documents are approved and the address is in place, open the forms at `/admin/forms`.
+- [ ] Give families the holiday closure dates. The Terms say announced closures carry no credit.
+- [ ] Set a yearly reminder to delete records that have passed the periods in the privacy notice. Deletion is manual.
 - [ ] Family forms: wording for families who join after January 2027. Form 1 mentions "Friday 1st January" and "January 2027 fees".
 
 Website overview, 28 December 2026: confirm before publishing
@@ -21,7 +29,7 @@ Website overview, 28 December 2026: confirm before publishing
 - [ ] Primary: home-educated children, schoolchildren or both. The form asks which, and the page does not say.
 - [ ] Primary: venue. The home page introduction says Ashford, Kent.
 - [ ] Primary: days, times and start date. The site says the start date is to be confirmed (`content/faq.ts`, Primary page).
-- [ ] All tutoring: what happens when a session is cancelled or Goldleaf is closed. Fees cover all 52 weeks and the site does not answer this yet.
+- [ ] All tutoring: `/terms` now says what happens when a session is cancelled or Goldleaf is closed (credit or another session, except for closures announced a month ahead). Approve it with the rest of the Terms.
 - [ ] Founding places left. The site reads the live count from the database.
 - [ ] Early Years discounts: 5% at 4 days and 10% at 5 is live. An earlier plan was 5%, 10% and 15% at 3, 4 and 5 days (`lib/pricing.ts`).
 - [ ] Explorers: price, launch date, and which editions launch first.

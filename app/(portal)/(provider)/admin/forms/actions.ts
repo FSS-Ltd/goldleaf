@@ -28,7 +28,7 @@ export async function setFormsGate(previous: GateState, form: FormData): Promise
       if (field === "privacyUrl" || field === "termsUrl") errors[field] = "Enter a link that starts with https://";
     }
   }
-  if (open && !values.approved) errors.approved = "Tick this once the privacy notice is approved";
+  if (open && !values.approved) errors.approved = "Tick this once the privacy notice and Terms are approved";
   if (!parsed.success || Object.keys(errors).length) return failed("The forms are still closed. Check the fields below.", errors);
   try {
     await requireActionActor({ userId: form.get("actorUserId"), authSessionId: form.get("actorSessionId") }, "admin");

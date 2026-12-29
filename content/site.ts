@@ -12,6 +12,14 @@ export const site = {
   area: { town: "Ashford", county: "Kent", region: "GB" },
   // Enquiries go here, and the address is shown as the fallback contact. Override with NEXT_PUBLIC_CONTACT_EMAIL.
   contactEmail: process.env.NEXT_PUBLIC_CONTACT_EMAIL || "admin@goldleaf.education",
+  /** Used on the Terms and privacy notice. */
+  legal: {
+    name: "Goldleaf Learning Ltd",
+    address: "51 Hurst Road, Ashford, Kent, TN24 9RS",
+    // TODO(client): needed before the forms open. Shows on the Terms once it is filled in.
+    companyNumber: null as string | null,
+    updated: "29 December 2026",
+  },
   siteUrl: process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000",
   instagram: { handle: "@goldleaf.learning", url: "https://www.instagram.com/goldleaf.learning/" },
   // standardSessionFee to founding: Early Years tutoring, ages 2 to 4 only.

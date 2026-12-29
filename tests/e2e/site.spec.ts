@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 const routes = [
   "/", "/tutoring", "/tutoring/early-years", "/tutoring/primary", "/home-education/explorers",
-  "/home-education/curriculum", "/books", "/free-resources", "/how-we-teach", "/about", "/enquire", "/privacy",
+  "/home-education/curriculum", "/books", "/free-resources", "/how-we-teach", "/about", "/enquire", "/privacy", "/terms",
 ];
 
 for (const path of routes) {
@@ -128,6 +128,7 @@ test("navigation renders without transition errors", async ({ page }) => {
 test("the logo returns to the top of the home page", async ({ page }) => {
   await page.goto("/about");
   await page.getByRole("banner").getByRole("link", { name: "Goldleaf Learning, home" }).click();
+  await expect(page).toHaveURL("/", { timeout: 15_000 });
   await expect(page.getByRole("heading", { level: 1, name: /Helping children love learning/ })).toBeInViewport();
   await page.waitForTimeout(1000); // a smooth scroll would still be moving
   expect(await page.evaluate(() => window.scrollY)).toBe(0);

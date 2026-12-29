@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { FormDefinition, FormField, SimpleField } from "./definition";
+import { hasAgreed, type FormDefinition, type FormField, type SimpleField } from "./definition";
 
 export type SimpleValue = string | boolean | string[];
 export type Row = Record<string, SimpleValue>;
@@ -42,9 +42,13 @@ const objectSchema = (fields: FormField[], capRows: boolean): z.ZodType<Record<s
 
 const fieldsOf = (form: FormDefinition) => form.sections.flatMap((section) => section.fields);
 
-/** Lenient parse for saving work in progress. Throws a ZodError on wrong shapes or over-length text. */
+/** Lenient parse for saving work in progress. Throws a ZodError on wrong shapes or over-length text. Keeps nothing until the parent has agreed. */
 export function parseDraft(form: FormDefinition, input: unknown): Answers {
-  return objectSchema(fieldsOf(form), true).parse(input) as Answers; // the schema is built from the field kinds
+  const answers = objectSchema(fieldsOf(form), true).parse(input) as Answers; // the schema is built from the field kinds
+  if (!hasAgreed(form, answers)) return {};
+  // An answer that waits on the agreement goes with it.
+  return Object.fromEntries(Object.entries(answers).filter(([id]) =>
+    fieldsOf(form).every((field) => field.id !== id || field.showIf?.field !== "agree" || isVisible(field, answers))));
 }
 
 export function isVisible(field: FormField, answers: Record<string, unknown>): boolean {

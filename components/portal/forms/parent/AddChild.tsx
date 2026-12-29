@@ -43,8 +43,6 @@ export function AddChild({ action, actor, families, first }: AddChildProps & { f
   const fields = (
     <form
       ref={form}
-      // POST, so a press before the page is ready never puts the name in the address.
-      method="post"
       action={submit}
       // Sent by hand, because a form action clears the fields even when it fails.
       onSubmit={(event) => {

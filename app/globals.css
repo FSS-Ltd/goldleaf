@@ -102,6 +102,8 @@ p, li { text-wrap: pretty; }
 
 .link-nav { display: inline-block; text-decoration: underline; text-decoration-color: transparent; text-decoration-thickness: 2px; text-underline-offset: 10px; transition: text-decoration-color 150ms ease, text-underline-offset 200ms ease, transform 200ms ease; }
 .link-nav:hover { text-decoration-color: var(--color-gold); text-underline-offset: 6px; transform: translateY(-2px); }
+.link-nav[aria-current="page"], .link-nav[data-current] { text-decoration-color: var(--color-gold); text-underline-offset: 6px; }
+@media (prefers-reduced-motion: reduce) { .link-nav:hover, .link-u:hover { transform: none; } }
 
 /* Focus ring that stays visible on the dark green bands */
 .on-ink :focus-visible { outline-color: var(--color-gold-light); }
@@ -129,14 +131,12 @@ p, li { text-wrap: pretty; }
 .err { color: #a1231b; font-size: 0.95rem; margin-top: 0.35rem; font-weight: 500; }
 
 /* Stage path: the vine draws itself on scroll where supported */
-.vine path { stroke-dasharray: 1; stroke-dashoffset: 0; }
 @supports (animation-timeline: view()) {
   @media (prefers-reduced-motion: no-preference) {
-    .vine path {
-      stroke-dashoffset: 1;
+    .vine {
       animation: vine-draw linear both;
       animation-timeline: view();
-      animation-range: cover 10% cover 75%;
+      animation-range: cover 10% cover 50%;
     }
     .stage-glyph {
       animation: glyph-grow linear both;
@@ -145,7 +145,7 @@ p, li { text-wrap: pretty; }
     }
   }
 }
-@keyframes vine-draw { to { stroke-dashoffset: 0; } }
+@keyframes vine-draw { from { clip-path: inset(0 -20% 100% -20%); } to { clip-path: inset(0 -20% 0 -20%); } }
 @keyframes glyph-grow { from { opacity: 0.25; transform: scale(0.7); } to { opacity: 1; transform: scale(1); } }
 
 details > summary { list-style: none; cursor: pointer; }
@@ -158,6 +158,7 @@ details > summary::-webkit-details-marker { display: none; }
   /* The page shell and header never move or fade, so nothing overlaps mid-route. */
   ::view-transition-group(root),
   ::view-transition-group(site-header) { animation-duration: 0s; }
+  ::view-transition-group(site-header) { z-index: 1; }
   ::view-transition-old(root),
   ::view-transition-new(root),
   ::view-transition-old(site-header),
@@ -192,8 +193,8 @@ details > summary::-webkit-details-marker { display: none; }
     .sound-row.r { animation-name: drift-r; }
   }
 }
-@keyframes drift-l { from { transform: translateX(8vw); } to { transform: translateX(-22vw); } }
-@keyframes drift-r { from { transform: translateX(-26vw); } to { transform: translateX(4vw); } }
+@keyframes drift-l { from { transform: translateX(2vw); } to { transform: translateX(-2vw); } }
+@keyframes drift-r { from { transform: translateX(-2vw); } to { transform: translateX(2vw); } }
 
 /* Static loading surfaces never render private navigation or account data. */
 .portal-loading {

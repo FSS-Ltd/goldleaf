@@ -16,7 +16,7 @@ export function SoundMoment() {
       </div>
       <div aria-hidden="true" className="mt-10 grid gap-2 md:mt-14">
         {rows.map((r) => (
-          <p key={r.text} className={`sound-row ${r.dir} whitespace-nowrap font-display text-[clamp(3.5rem,13vw,11rem)] font-semibold leading-[1.02] tracking-tight ${r.cls}`}>
+          <p key={r.text} className={`sound-row ${r.dir} font-display text-[clamp(3rem,6.8vw,8rem)] font-semibold leading-[1.1] tracking-tight ${r.cls}`}>
             {r.text}
           </p>
         ))}

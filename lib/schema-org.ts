@@ -22,8 +22,8 @@ export function organisationSchema() {
       ...(site.contactEmail ? { email: site.contactEmail } : {}),
       areaServed,
       founder: { "@type": "Person", name: site.tutor.name },
-      description:
-        "Small-group and one-to-one, play-based phonics, maths and music tutoring for 2 to 4 year olds in Ashford, Kent.",
+      sameAs: [site.instagram.url],
+      description: "Tutoring for ages 2 to 11 in Ashford, Kent, and resources for home-educating families.",
     },
     {
       "@context": "https://schema.org",
@@ -41,6 +41,25 @@ export function organisationSchema() {
           price: site.standardSessionFee,
           priceCurrency: "GBP",
           unitText: "session",
+        },
+      },
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "Service",
+      name: "Primary tutoring",
+      serviceType: "One to one tutoring for ages 5 to 11",
+      provider: { "@id": url("/#org") },
+      areaServed,
+      audience: { "@type": "PeopleAudience", suggestedMinAge: 5, suggestedMaxAge: 11 },
+      offers: {
+        "@type": "Offer",
+        priceCurrency: "GBP",
+        priceSpecification: {
+          "@type": "UnitPriceSpecification",
+          price: site.primary.hourlyFee,
+          priceCurrency: "GBP",
+          unitText: "hour",
         },
       },
     },

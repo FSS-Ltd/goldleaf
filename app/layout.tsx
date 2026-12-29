@@ -17,13 +17,13 @@ const lexend = Lexend({
 
 export const viewport: Viewport = { themeColor: "#fef8f3" };
 
-const description = "Small-group and one-to-one, play-based phonics, maths and music tutoring for 2 to 4 year olds in Ashford, Kent. At a local church, with one-to-one sessions also available at home.";
+const description = "Tutoring for ages 2 to 11 in Ashford, Kent, and resources on the way for families who teach at home.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(site.siteUrl),
   title: {
     default: `${site.service}, ${areaLabel}`,
-    template: `%s | ${site.service}, ${site.area.town}`,
+    template: `%s | ${site.name}`,
   },
   description,
   openGraph: {
@@ -37,7 +37,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en-GB" className={`${fraunces.variable} ${lexend.variable}`}>
+    <html lang="en-GB" data-scroll-behavior="smooth" className={`${fraunces.variable} ${lexend.variable}`}>
       <body className="flex min-h-screen flex-col">
         {children}
       </body>

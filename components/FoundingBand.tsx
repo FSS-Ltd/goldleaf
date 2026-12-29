@@ -10,7 +10,7 @@ export function FoundingBand({ availability }: { availability: FoundingAvailabil
     <section aria-labelledby="founding-title" className="on-ink bg-ink text-paper">
       <div className="wrap grid items-center gap-6 py-10 md:grid-cols-[1fr_auto] md:py-12">
         <div>
-          <Eyebrow left dark>Founding families</Eyebrow>
+          <Eyebrow left dark>Founding families, ages 2 to 4 only</Eyebrow>
           {foundingOpen ? (
             <>
               <h2 id="founding-title" className="mt-3 !text-[clamp(1.6rem,3.4vw,2.4rem)]">
@@ -27,12 +27,12 @@ export function FoundingBand({ availability }: { availability: FoundingAvailabil
               <h2 id="founding-title" className="mt-3 !text-[clamp(1.6rem,3.4vw,2.4rem)]">
                 Founding places are full
               </h2>
-              <p className="mt-3 max-w-2xl text-paper/90">New families pay the standard rate of £{site.standardSessionFee} a session.</p>
+              <p className="mt-3 max-w-2xl text-paper/90">New families with children aged 2 to 4 pay the standard rate of £{site.standardSessionFee} a session.</p>
             </>
           ) : (
             <>
               <h2 id="founding-title" className="mt-3 !text-[clamp(1.6rem,3.4vw,2.4rem)]">Ask about a place</h2>
-              <p className="mt-3 max-w-2xl text-paper/90">The standard rate is £{site.standardSessionFee} a session.</p>
+              <p className="mt-3 max-w-2xl text-paper/90">The standard rate for ages 2 to 4 is £{site.standardSessionFee} a session.</p>
             </>
           )}
         </div>

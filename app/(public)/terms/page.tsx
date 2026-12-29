@@ -30,8 +30,9 @@ export default function Terms() {
       <div>
         <h2>Sessions</h2>
         <ul className="mt-2">
-          <li>Afternoon sessions run {sessionTimeLabel}, on the days agreed on your Registration Form</li>
-          <li>Small groups have up to {site.maxGroupSize} children</li>
+          <li>Early Years sessions, for ages 2 to 4, run {sessionTimeLabel}. Small groups have up to {site.maxGroupSize} children</li>
+          <li>Primary sessions, for ages 5 to 11, are one to one and last 1 hour, at times we agree with you</li>
+          <li>Your child comes on the days agreed on your Registration Form</li>
           <li>For one to one sessions at home, a parent or carer stays in the house</li>
           <li>Sessions are faith-neutral unless you choose the Faith Moment for your child</li>
         </ul>
@@ -39,11 +40,11 @@ export default function Terms() {
       <div>
         <h2>Fees</h2>
         <ul className="mt-2">
-          <li>Your monthly fee is the amount we agree with you for your days. Our <Link className="link-u" href="/#pricing">prices</Link> are on this website</li>
+          <li>Your monthly fee is the amount we agree with you for your days. Our <Link className="link-u" href="/tutoring#pricing">prices</Link> are on this website</li>
           <li>It covers 52 weeks of the year in 12 equal payments, so it stays the same every month</li>
           <li>It is due in advance on the 1st of each month</li>
           <li>Your child&rsquo;s place is confirmed once we receive your first payment</li>
-          <li>If you have a founding place, your rate is £{founding.sessionFee} a session until {founding.endsLabel}, then £{founding.sessionFeeAfter}</li>
+          <li>If you have an Early Years founding place, your rate is £{founding.sessionFee} a session until {founding.endsLabel}, then £{founding.sessionFeeAfter}</li>
           <li>
             We give you at least one month&rsquo;s written notice of any other change to your fee. You can end the place before the new
             fee starts, and you will not pay it

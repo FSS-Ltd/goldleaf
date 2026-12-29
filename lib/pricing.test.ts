@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { DAYS, monthly, weekly } from "./pricing";
+import { DAYS, PRIMARY_SESSIONS, gbp, monthly, weekly } from "./pricing";
 
 // Per-session fees. Standard takes 5% off at 4 days and 10% at 5; the founding rate takes no discounts.
 const table = {
@@ -19,4 +19,14 @@ for (const rate of [60, 50] as const) {
 test("post-intro founding rate has no rounding", () => {
   assert.equal(weekly(56, 4, false), 224);
   assert.equal(monthly(224), 971);
+});
+
+test("Primary prices match the client table at 38 pounds an hour", () => {
+  const w = PRIMARY_SESSIONS.map((n) => weekly(38, n, false));
+  assert.deepEqual(w, [152, 114, 76, 38]);
+  assert.deepEqual(w.map(monthly), [659, 494, 329, 165]);
+});
+
+test("prices over a thousand pounds carry a comma", () => {
+  assert.equal(gbp(1170), "£1,170");
 });

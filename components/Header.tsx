@@ -1,16 +1,10 @@
 import Image from "next/image";
 import Link from "next/link";
 import { Suspense } from "react";
+import { nav } from "@/content/nav";
 import { ButtonLink } from "./Button";
+import { DesktopNav } from "./DesktopNav";
 import { MobileNav } from "./MobileNav";
-
-const nav = [
-  { href: "/how-we-teach", label: "How we teach" },
-  { href: "/#pricing", label: "Pricing" },
-  { href: "/about", label: "About" },
-  { href: "/#faq", label: "FAQ" },
-  { href: "/sign-in", label: "Sign in" },
-];
 
 export function Header() {
   return (
@@ -27,18 +21,12 @@ export function Header() {
             className="h-10 w-auto md:h-11"
           />
         </Link>
-        <nav aria-label="Main" className="hidden gap-x-8 font-medium md:flex">
-          {nav.map((n) => (
-            <Link key={n.href} href={n.href} className="link-nav py-2">
-              {n.label}
-            </Link>
-          ))}
-        </nav>
+        <Suspense><DesktopNav items={nav} /></Suspense>
         <div className="flex items-center gap-3">
           <ButtonLink href="/enquire" className="!min-h-11 !px-5 !py-2 text-[0.95rem]">
             Enquire
           </ButtonLink>
-          <Suspense><MobileNav items={nav} /></Suspense>
+          <Suspense fallback={<span className="size-12 lg:hidden" />}><MobileNav items={nav} /></Suspense>
         </div>
       </div>
     </header>

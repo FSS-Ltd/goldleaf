@@ -5,7 +5,7 @@ import { site } from "@/content/site";
 
 export const metadata: Metadata = {
   title: "Privacy notice",
-  description: "How Goldleaf Learning uses the details you send in an enquiry, and the details families give us for their child.",
+  description: "How Goldleaf Learning uses the details you send in an enquiry or to join a waiting list, and the details families give us for their child.",
   alternates: { canonical: "/privacy" },
   openGraph: { title: "Privacy notice", url: "/privacy", images: ["/opengraph-image.png"] },
 };
@@ -21,7 +21,8 @@ export default function Privacy() {
           {site.legal.name} is the controller of the personal data described here. You can reach us at {email}.
         </p>
         <p className="mt-2">
-          This notice has two parts: <a className="link-u" href="#enquiries">enquiries</a>, and{" "}
+          This notice covers <a className="link-u" href="#enquiries">enquiries</a>,{" "}
+          <a className="link-u" href="#waiting-lists">waiting lists</a>, and{" "}
           <a className="link-u" href="#families">families whose child has a place with us</a>.
         </p>
       </div>
@@ -31,13 +32,23 @@ export default function Privacy() {
         <ul className="mt-2">
           <li>your name and email address, so we can reply</li>
           <li>your phone number, if you choose to give it</li>
-          <li>your child&rsquo;s age, the days a week you would like, where you would like sessions, and your area</li>
+          <li>your child&rsquo;s age and your area</li>
+          <li>for ages 2 to 4: the days a week you would like and where you would like sessions</li>
+          <li>for ages 5 to 11: the sessions a week you would like, the subjects needed, and whether your child is home-educated or at school</li>
           <li>any message you write</li>
         </ul>
         <p className="mt-2">
           We do not ask for your child&rsquo;s name in an enquiry. We use these details only to reply to you. Our legal basis is your
           consent, which you give by ticking the box on the form. You can withdraw it at any time. If an enquiry does not become a
           booking, we delete it after 12 months.
+        </p>
+      </div>
+      <div id="waiting-lists" className="scroll-mt-28">
+        <h2>If you join a waiting list</h2>
+        <p className="mt-2">
+          When you join a waiting list we collect your email address and which product you asked about. We use them only to send you
+          news about that product. Our legal basis is your consent. You can withdraw it at any time by emailing us. We keep your
+          details until you ask us to stop, or until 12 months after the product launches, whichever is first.
         </p>
       </div>
       <div id="families" className="scroll-mt-28">
@@ -109,7 +120,7 @@ export default function Privacy() {
           <li>Neon stores the portal&rsquo;s records, in Germany</li>
           <li>Vercel hosts this website and the portal</li>
           <li>Clerk handles portal sign-in</li>
-          <li>Resend delivers our email, including enquiries. Answers on your child&rsquo;s forms are never emailed</li>
+          <li>Resend delivers our email, including enquiries and waiting-list sign-ups. Answers on your child&rsquo;s forms are never emailed</li>
         </ul>
         <p className="mt-2">
           Vercel, Clerk and Resend are based in the United States and may handle details there. Their contracts include the protections

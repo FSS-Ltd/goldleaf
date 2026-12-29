@@ -6,8 +6,8 @@ export const site = {
     name: "Deborah Ntagengwa",
     firstName: "Deborah",
     initials: "DN",
-    // TODO(client): replace with the tutor's own words and add a photo. No invented qualifications.
-    bio: "Deborah teaches in small groups of up to 4, or one to one, building every session around play, songs and stories. Alongside early maths, science, art and music, she follows one clear reading path from first sounds to first books.",
+    // Client wording, website overview of 28 December 2026, section 7. A photo is still needed.
+    bio: "Deborah is a qualified teacher with a law degree and a Master’s. She has taught at a grammar school and runs a learning centre for children aged 5 to 18. She has also home-educated her own children since they were 1, and taught them to read and write.",
   },
   area: { town: "Ashford", county: "Kent", region: "GB" },
   // Enquiries go here, and the address is shown as the fallback contact. Override with NEXT_PUBLIC_CONTACT_EMAIL.
@@ -21,6 +21,9 @@ export const site = {
     updated: "28 December 2026",
   },
   siteUrl: process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000",
+  instagram: { handle: "@goldleaf.learning", url: "https://www.instagram.com/goldleaf.learning/" },
+  // standardSessionFee to founding: Early Years tutoring, ages 2 to 4 only.
+  earlyYearsStartLabel: "4 January 2027",
   standardSessionFee: 60,
   sessionMinutes: 105,
   sessionStartTime: "13:00",
@@ -32,6 +35,9 @@ export const site = {
     sessionFeeAfter: 56,
     endsLabel: "Easter 2027",
   },
+  // Primary tutoring, ages 5 to 11. One to one only, no founding rate and no discounts.
+  // Subjects, venue, days, times and start date are unconfirmed: see docs/launch-checklist.md.
+  primary: { hourlyFee: 38, recommendedSessions: 3 },
   // Trust lines render only when true. Flip each one once the client has it in place.
   trust: {
     dbsEnhanced: false,
@@ -50,4 +56,4 @@ function timeLabel(minutes: number): string {
 }
 export const sessionStartLabel = timeLabel(startMinutes);
 export const sessionEndLabel = timeLabel(startMinutes + site.sessionMinutes);
-export const sessionTimeLabel = `${sessionStartLabel}–${sessionEndLabel}`;
+export const sessionTimeLabel = `${sessionStartLabel} to ${sessionEndLabel}`;

@@ -12,7 +12,9 @@ Content
 - [ ] Confirm whether singing is part of Goldleaf or Orah Vocal Coaching (open question in the business plan).
 - [ ] Privacy notice approved by the client. Check whether ICO registration is needed.
 - [ ] Family forms: client approval of the families' part of `/privacy` and of `/terms`.
-- [ ] Family forms: the company's address and number for the Terms (`content/site.ts`, `legal`). The user chose the invoice address on 29 December 2026. The invoice settings hold only "51 Hurst rd", so the town and postcode are still needed there and here. Terms agreed online must give the trader's address.
+- [x] Family forms: the address for the Terms, given by the user on 29 December 2026 (`content/site.ts`, `legal`).
+- [ ] Family forms: the company number for the Terms (`content/site.ts`, `legal`), and check the company name is exactly as registered.
+- [ ] Add the town and postcode to the address at `/admin/billing-settings`. Invoices use it, and it holds only the street.
 - [ ] Family forms: a contact telephone number for the Terms, if Goldleaf has one.
 - [ ] Family forms: before each child's first session, email the parent the Terms and the agreed fee. The law asks for a copy they can keep.
 - [ ] A short written policy on how Goldleaf handles safeguarding information. The privacy notice relies on a legal condition that needs one.

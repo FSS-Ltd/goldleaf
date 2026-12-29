@@ -15,10 +15,10 @@ export const site = {
   /** Used on the Terms and privacy notice. */
   legal: {
     name: "Goldleaf Learning Ltd",
-    // TODO(client): both are needed before the forms open. Each shows on the Terms once it is filled in.
-    address: null as string | null,
+    address: "51 Hurst Road, Ashford, Kent, TN24 9RS",
+    // TODO(client): needed before the forms open. Shows on the Terms once it is filled in.
     companyNumber: null as string | null,
-    updated: "28 December 2026",
+    updated: "29 December 2026",
   },
   siteUrl: process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000",
   instagram: { handle: "@goldleaf.learning", url: "https://www.instagram.com/goldleaf.learning/" },

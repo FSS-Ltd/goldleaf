@@ -23,7 +23,7 @@ export default function Terms() {
           Registration Form. You must have parental responsibility for the child.
         </p>
         <p className="mt-2">
-          You can reach us at {email}{legal.address && <> or by post at {legal.address}</>}.
+          You can reach us at {email} or by post at {legal.address}.
           {legal.companyNumber && ` ${legal.name} is registered in England and Wales, company number ${legal.companyNumber}.`}
         </p>
       </div>
@@ -112,7 +112,7 @@ export default function Terms() {
         <h2>Cancellation form</h2>
         <p className="mt-2">Fill this in and send it to us only if you want to cancel in the first 14 days.</p>
         <div className="mt-3 grid max-w-[65ch] gap-2 border-l-4 border-line pl-4">
-          <p>To {legal.name}{legal.address && `, ${legal.address}`}, {site.contactEmail}:</p>
+          <p>To {legal.name}, {legal.address}, {site.contactEmail}:</p>
           <p>I/We give notice that I/we cancel my/our contract for the supply of tutoring sessions.</p>
           <p>Ordered on:</p>
           <p>Name of parent or carer:</p>

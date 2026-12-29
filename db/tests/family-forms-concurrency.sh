@@ -46,6 +46,22 @@ INSERT INTO portal.memberships(subject,role,family_id) VALUES ('forms-race-a','p
 SELECT portal.set_forms_gate('forms-race-admin',true,'https://example.test/privacy','https://example.test/terms');
 SQL
 
+# Two parents adding the same child at once make one record.
+psql_test -c "INSERT INTO portal.memberships(subject,role,family_id) VALUES ('forms-race-e','parent','$family'),('forms-race-f','parent','$family')" >/dev/null
+add() { printf "SELECT portal.add_own_child('forms-race-%s','$family','%s');" "$1" "$2"; }
+overlap "$(add e 'New Child')" "$(add f 'new  child')"
+[ "$second_status" = 0 ]
+[ "$(head -1 "$tmp_dir/first")" = "$(head -1 "$tmp_dir/second")" ]
+[ "$(psql_test -c "SELECT count(*) FROM portal.children WHERE family_id='$family' AND lower(display_name)='new child'")" = 1 ]
+
+# Removal and adding wait for each other without deadlock.
+overlap "$(remove e)" "$(add e 'Late Child')"
+[ "$second_status" != 0 ]
+grep -q 'not authorised' "$tmp_dir/second"
+overlap "$(add f 'Last Child')" "$(remove f)"
+[ "$second_status" = 0 ]
+grep -qx t "$tmp_dir/second"
+
 overlap "$(submit a health 73000000-0000-4000-8000-000000000001)" "$(submit b health 73000000-0000-4000-8000-000000000002)"
 [ "$second_status" = 0 ]
 [ "$(psql_test -c "SELECT string_agg(m.subject||':'||s.version,',' ORDER BY s.version) FROM portal.form_submissions s JOIN portal.memberships m ON m.id=s.membership_id WHERE s.child_id='$child' AND s.form='health'")" = 'forms-race-a:1,forms-race-b:2' ]

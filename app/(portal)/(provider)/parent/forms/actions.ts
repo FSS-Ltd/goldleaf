@@ -2,8 +2,9 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { failureMessages, isSignedName, type FailureReason, type SaveResult, type SignResult } from "@/components/portal/forms/parent/logic";
+import { addChildMessages, failureMessages, isSignedName, type AddChildReason, type AddChildState, type FailureReason, type SaveResult, type SignResult } from "@/components/portal/forms/parent/logic";
 import { requireActionActor, type ActionActor } from "@/lib/portal/action-actor";
+import { AddChildError, addOwnChild } from "@/lib/portal/children";
 import { parseDraft, parseSubmission, type Answers } from "@/lib/portal/forms/answers";
 import { familyForms, formKeys, signatureConfirmation, type FormKey } from "@/lib/portal/forms/definition";
 import { getFormsGate } from "@/lib/portal/forms/gate";
@@ -108,5 +109,23 @@ export async function signForm(actor: ActionActor, target: FormTarget, input: un
     return { ok: true };
   } catch (error) {
     return refused(error);
+  }
+}
+
+const notAdded = (reason: AddChildReason) => ({ ok: false as const, reason, message: addChildMessages[reason] });
+
+export async function addChild(_previous: AddChildState, form: FormData): Promise<AddChildState> {
+  try {
+    await requireActionActor({ userId: form.get("actorUserId"), authSessionId: form.get("actorSessionId") }, "parent");
+  } catch {
+    return notAdded("access");
+  }
+  try {
+    const childId = await addOwnChild({ familyId: form.get("familyId"), name: form.get("name") });
+    revalidatePath("/parent");
+    revalidatePath("/parent/forms");
+    return { ok: true, childId };
+  } catch (error) {
+    return notAdded(error instanceof AddChildError ? error.reason : "failed");
   }
 }

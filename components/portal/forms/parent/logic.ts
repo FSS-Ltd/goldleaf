@@ -35,6 +35,26 @@ export function formsMissing(error: unknown): boolean {
   return code === "42883" || (code === "42501" && typeof message === "string" && message.startsWith("permission denied for function"));
 }
 
+export type AddChildReason = "closed" | "invalid" | "limit" | "access" | "missing" | "failed";
+export type AddChildState = { ok: true; childId: string } | { ok: false; reason: AddChildReason; message: string } | null;
+
+export const addChildMessages: Record<AddChildReason, string> = {
+  closed: "Forms are closed at the moment, so your child could not be added.",
+  invalid: "Enter your child’s full name, up to 120 characters.",
+  limit: "Your family has reached the number of children you can add here. Send Goldleaf a message to add another.",
+  access: "We could not check your access. Reload the page and try again.",
+  missing: "Adding a child is not available yet. Send Goldleaf a message and we will add your child.",
+  failed: "We could not reach Goldleaf. Try again in a moment.",
+};
+
+const addChildCodes: Record<string, AddChildReason> = { "55000": "closed", "22023": "invalid", "54000": "limit", "42501": "access" };
+
+/** What a database refusal means. A missing function or grant is checked first, as it shares a code with refused access. */
+export function addChildReason(error: unknown): AddChildReason {
+  if (formsMissing(error)) return "missing";
+  return addChildCodes[String((error as { code?: unknown } | null)?.code)] ?? "failed";
+}
+
 export type SaveState = { status: "idle" | "saving" | "saved" } | { status: "error"; reason: FailureReason; message: string };
 
 /**

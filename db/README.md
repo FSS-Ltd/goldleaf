@@ -376,3 +376,15 @@ After granting, check with `has_function_privilege` that the runtime can execute
 To roll back, close the forms with `portal.set_forms_gate` or redeploy the previous application. Never drop the tables: they hold signed records. One parent can sign the same form for a child 50 times. Closed forms refuse drafts and submissions, except that a parent who has signed the photo or Faith Moment form for a child can still change it. Removing a parent deletes their unsigned drafts and keeps what they signed. Each signature stores the privacy notice and terms links in force at the time, and the access log records who opened or closed the forms and with which links. The privacy notice says registration forms go 6 years after a child leaves and every other form after 1 year. Nothing deletes them automatically. Erasing a signed form is a database-owner operation: the owner must disable the immutability trigger inside a transaction, remove any ID ticks, clear the access log's reference to it, remove the submission, then re-enable the trigger, and record why.
 
 Run `db/tests/family-forms.sql` and `db/tests/family-forms-concurrency.sh` only on a disposable database. The concurrency script leaves synthetic rows behind.
+
+The client opened the live forms on 29 December 2026.
+
+## Parents add their own child
+
+`0026_parent_add_child.sql` adds one function, `portal.add_own_child(text,uuid,text)`, and no tables. It lets an active parent add a child to their own family while forms are open: a matching name returns the existing child, and a family holds at most ten by this route. It requires `0024_family_forms.sql` and stops with an error without it. It does not depend on `0022`, `0023` or `0025`. It has not been applied to any Neon database yet. Apply it as the owner before merging, because merging deploys, then grant only:
+
+```sql
+GRANT EXECUTE ON FUNCTION portal.add_own_child(text,uuid,text) TO goldleaf_portal_runtime;
+```
+
+Check with `has_function_privilege` that the runtime can execute it and PUBLIC cannot. To roll back, revoke that grant or redeploy the previous application: the form then asks the parent to message Goldleaf. Children already added stay. Run `db/tests/parent-add-child.sql` and `db/tests/family-forms-concurrency.sh` only on a disposable database.

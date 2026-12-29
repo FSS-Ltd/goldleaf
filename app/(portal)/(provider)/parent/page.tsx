@@ -70,14 +70,14 @@ async function ParentHome() {
     >
       <RefreshOnReturn />
       <h1 className="sr-only">Your family portal</h1>
-      {children.length === 0 && (
+      {children.length === 0 && !forms?.open && (
         <p className="mt-4 text-sm">
           No children have been added to your family yet.
         </p>
       )}
       <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-6 [overflow-wrap:anywhere] lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <div className="min-w-0 space-y-6">
-          {forms && <FormsCard open={forms.open} rows={forms.rows} />}
+          {forms && <FormsCard open={forms.open} rows={forms.rows} noChild={children.length === 0} />}
           <SessionCard
             session={next}
             child={children.find((child) => child.id === next?.child_id)}

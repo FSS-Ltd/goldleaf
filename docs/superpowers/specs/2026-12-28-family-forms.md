@@ -41,7 +41,7 @@ Everything here is the lead's call unless marked "client".
 | A missed session: another session or a credit if Goldleaf cancels, no credit for holiday closures announced in advance (at least a month, lead) or when the child is away (user, 28 December 2026) | The client's overview left this open |
 | One month's written notice from either side to end a place or change a fee (user, 28 December 2026) | Fees are monthly in advance |
 | Keep registration forms 6 years and the other forms 1 year after a child leaves (user, 28 December 2026). Learning, attendance and message records follow the 1 year rule, and invoices the 6 year rule (lead) | The agreement on fees may be needed later. Health and faith details should go sooner |
-| Parents cannot add children | Admin already does this. Fewer ways to create wrong records |
+| Parents cannot add children (reversed on 29 December 2026, see `2026-12-29-parent-add-child.md`) | Admin already does this. Fewer ways to create wrong records |
 
 Not in this release: sibling prefill, reminder emails, file uploads, a staff view (plan Task 6), an admin form editor.
 

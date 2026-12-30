@@ -9,7 +9,7 @@ import { getFormsGate } from "@/lib/portal/forms/gate";
 import { listParentForms } from "@/lib/portal/forms/parent";
 import { readFamily } from "@/lib/portal/families";
 import { requireRole } from "@/lib/portal/require-role";
-import { addChild } from "./actions";
+import { addChild, changeChildName } from "./actions";
 
 export const metadata = { title: "Family forms", robots: { index: false, follow: false } };
 
@@ -20,6 +20,7 @@ async function Forms() {
   );
   const { sessionId } = await auth();
   if (!sessionId) redirect("/sign-in");
+  const actor = { userId: identity.userId, authSessionId: sessionId };
   const gate = await getFormsGate();
   const rows = gate ? await listParentForms() : [];
   return (
@@ -30,9 +31,10 @@ async function Forms() {
         rows={rows}
         add={{
           action: addChild,
-          actor: { userId: identity.userId, authSessionId: sessionId },
+          actor,
           families: families.flatMap((family) => (family ? [{ id: family.id, name: family.display_name }] : [])),
         }}
+        rename={{ action: changeChildName, actor }}
       />
     </PortalShell>
   );

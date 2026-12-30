@@ -1,6 +1,6 @@
-# Parents add their own child
+# Parents add and rename their own child
 
-29 December 2026. Extends `2026-12-28-family-forms.md`.
+29 December 2026. Extends `2026-12-28-family-forms.md`. Renaming was added on 30 December 2026 at the user's request, merged from a second branch that had built the same feature.
 
 ## Problem
 
@@ -19,7 +19,7 @@ Rejected: a warning to admin only (parents still wait), and creating a child whe
 
 ## Data
 
-Migration `0026_parent_add_child.sql`. No table changes. `0025` belongs to the staff session care branch, and neither depends on the other.
+Migration `0026_parent_add_child.sql`. One new table, `portal.child_name_changes`. `0025` belongs to the staff session care branch, and neither depends on the other.
 
 `portal.add_own_child(p_subject text, p_family uuid, p_name text) RETURNS uuid`, SECURITY DEFINER, fixed search path, revoked from PUBLIC.
 
@@ -31,6 +31,15 @@ Migration `0026_parent_add_child.sql`. No table changes. `0025` belongs to the s
 6. A family can hold at most 10 children by this route, else 54000.
 7. The row records the parent's membership in `created_by`, which is the audit trail, and sends the same `portal_changes` notice as `portal.create_child`.
 
+### Renaming
+
+`portal.rename_child(text,uuid,text)` was admin only and had no screen. It now also accepts an active parent of the child's family. Its signature is the same, so its existing runtime grant still applies.
+
+1. Anyone else is refused with 42501, and so is a parent who sends an unknown child, so a refusal does not say whether the child exists. Locks follow the order used for adding.
+2. It works while forms are closed: correcting a name collects nothing new.
+3. A parent cannot give two children in the family the same name, compared as in rule 5: 23505. An admin can.
+4. Every change keeps the old name, the new name, who and when in `portal.child_name_changes`. A child's name sits above health and collection facts, so a change has to be traceable. Forms already signed keep the name used at signing. No screen shows the history, and the runtime cannot read it.
+
 Runtime grant: `GRANT EXECUTE ON FUNCTION portal.add_own_child(text,uuid,text) TO goldleaf_portal_runtime`. Apply the migration and grant before merging, because merging deploys.
 
 ## Screens
@@ -40,21 +49,24 @@ Runtime grant: `GRANT EXECUTE ON FUNCTION portal.add_own_child(text,uuid,text) T
 - **Home, children**: one child keeps the sentence "N forms still to return." More than one child gets a row each, name left and "N to return" or "All returned" right. The due date follows.
 - **Forms, no child**: heading "Add your child", the line "Next come six forms, one of them optional. Your answers save as you go.", the due date, field "Child's full name", button "Add child and start forms". A parent in more than one family also chooses the family. After it is added the list of six forms replaces the panel.
 - **Forms, with children**: below the lists, a closed text disclosure "Add another child". Open, it is a panel like the first one with "Only add a child who is not listed above." and the outline button "Add child".
-- **Forms closed or unreachable**: unchanged.
+- **Change name**: a closed text disclosure at the foot of each child's forms, also shown while forms are closed. Saving closes it and moves focus to that child's forms, which read out the new name.
+- **Sessions and Learning, no child**: the empty line links to the forms page, "Go to family forms". It says that because a child can be added only while forms are open.
+- **Forms closed or unreachable**: unchanged, apart from "Change name".
 
 A failure keeps the typed name.
 
-- A name that cannot be accepted: "Enter your child's full name." on the field, which takes focus.
+- A name that cannot be accepted: "Enter your child's full name.", or for a rename "Another child in your family already has that name.", on the field, which takes focus.
+- Leaving the page and coming back does not move focus again.
 - Access or connection failure: plain error text above the button.
 - Forms closed, limit reached or function missing: a bordered notice replaces the button, with "Send Goldleaf a message".
 
 ## Privacy and safety
 
-A child's name is already held for every enrolled family, so no new kind of data. Adding a child gives nobody else access: staff see only families an admin has assigned. The new child has no sessions and no invoices. A parent cannot rename or remove a child. They message Goldleaf.
+A child's name is already held for every enrolled family, so no new kind of data. Adding a child gives nobody else access: staff see only families an admin has assigned. The new child has no sessions and no invoices. A parent cannot remove a child. They message Goldleaf.
 
 ## Failure and rollback
 
-Redeploy the previous application, or revoke the grant: the form then says to message Goldleaf. Children already added stay.
+Redeploy the previous application, or revoke the grant: the form then says to message Goldleaf. Children already added stay. To stop parents renaming, redeploy the previous application, which has no screen for it.
 
 ## Checks
 

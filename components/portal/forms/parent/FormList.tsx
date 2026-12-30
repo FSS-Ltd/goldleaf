@@ -5,6 +5,7 @@ import { familyForms, formKeys, type FormKey } from "../../../../lib/portal/form
 import { formsDueLine, formStatus, nextAction, requiredFormCount, requiredLeft, returnedCount } from "./logic";
 import { AddChild, type AddChildProps } from "./AddChild";
 import { PackHeader } from "./PackHeader";
+import { RenameChild, type RenameChildProps } from "./RenameChild";
 
 export type ListRow = {
   child_id: string;
@@ -59,7 +60,7 @@ function FormRow({ row, open, action, filled }: { row: ListRow; open: boolean; a
 }
 
 /** `open` is null when the forms cannot be reached at all. */
-export function FormList({ open, rows, add }: { open: boolean | null; rows: ListRow[]; add?: AddChildProps }) {
+export function FormList({ open, rows, add, rename }: { open: boolean | null; rows: ListRow[]; add?: AddChildProps; rename?: RenameChildProps }) {
   const packs = [...new Set(rows.map((row) => row.child_id))].map((childId) => {
     const forms = formKeys.flatMap((key) => rows.filter((row) => row.child_id === childId && row.form === key));
     return { childId, forms, next: open ? nextAction(forms) : null };
@@ -103,6 +104,7 @@ export function FormList({ open, rows, add }: { open: boolean | null; rows: List
                   </li>
                 ))}
               </ul>
+              {rename && <RenameChild {...rename} childId={childId} name={forms[0].child_name} />}
             </section>
           ))}
         </>

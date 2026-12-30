@@ -2,9 +2,9 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { addChildMessages, failureMessages, isSignedName, type AddChildReason, type AddChildState, type FailureReason, type SaveResult, type SignResult } from "@/components/portal/forms/parent/logic";
+import { childMessages, failureMessages, isSignedName, type ChildReason, type ChildState, type FailureReason, type SaveResult, type SignResult } from "@/components/portal/forms/parent/logic";
 import { requireActionActor, type ActionActor } from "@/lib/portal/action-actor";
-import { AddChildError, addOwnChild } from "@/lib/portal/children";
+import { ChildError, addOwnChild, renameChild } from "@/lib/portal/children";
 import { parseDraft, parseSubmission, type Answers } from "@/lib/portal/forms/answers";
 import { familyForms, formKeys, signatureConfirmation, type FormKey } from "@/lib/portal/forms/definition";
 import { getFormsGate } from "@/lib/portal/forms/gate";
@@ -112,20 +112,33 @@ export async function signForm(actor: ActionActor, target: FormTarget, input: un
   }
 }
 
-const notAdded = (reason: AddChildReason) => ({ ok: false as const, reason, message: addChildMessages[reason] });
+const childFailure = (reason: ChildReason) => ({ ok: false as const, reason, message: childMessages[reason] });
 
-export async function addChild(_previous: AddChildState, form: FormData): Promise<AddChildState> {
+/** `run` returns the ID of the child it changed. */
+async function childAction(form: FormData, run: () => Promise<string>): Promise<ChildState> {
   try {
     await requireActionActor({ userId: form.get("actorUserId"), authSessionId: form.get("actorSessionId") }, "parent");
   } catch {
-    return notAdded("access");
+    return childFailure("access");
   }
   try {
-    const childId = await addOwnChild({ familyId: form.get("familyId"), name: form.get("name") });
+    const childId = await run();
     revalidatePath("/parent");
     revalidatePath("/parent/forms");
     return { ok: true, childId };
   } catch (error) {
-    return notAdded(error instanceof AddChildError ? error.reason : "failed");
+    return childFailure(error instanceof ChildError ? error.reason : "failed");
   }
+}
+
+export async function addChild(_previous: ChildState, form: FormData): Promise<ChildState> {
+  return childAction(form, () => addOwnChild({ familyId: form.get("familyId"), name: form.get("name") }));
+}
+
+export async function changeChildName(_previous: ChildState, form: FormData): Promise<ChildState> {
+  return childAction(form, async () => {
+    const childId = String(form.get("childId"));
+    await renameChild({ childId, name: form.get("name") });
+    return childId;
+  });
 }

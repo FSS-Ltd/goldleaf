@@ -379,12 +379,12 @@ Run `db/tests/family-forms.sql` and `db/tests/family-forms-concurrency.sh` only 
 
 The client opened the live forms on 29 December 2026.
 
-## Parents add their own child
+## Parents add and rename their own child
 
-`0026_parent_add_child.sql` adds one function, `portal.add_own_child(text,uuid,text)`, and no tables. It lets an active parent add a child to their own family while forms are open: a matching name returns the existing child, and a family holds at most ten by this route. It requires `0024_family_forms.sql` and stops with an error without it. It does not depend on `0022`, `0023` or `0025`. It has not been applied to any Neon database yet. Apply it as the owner before merging, because merging deploys, then grant only:
+`0026_parent_add_child.sql` adds `portal.add_own_child(text,uuid,text)`, extends `portal.rename_child(text,uuid,text)` to parents, and adds one table, `portal.child_name_changes`, which records every rename. Adding lets an active parent add a child to their own family while forms are open: a matching name returns the existing child, and a family holds at most ten by this route. Renaming lets an active parent correct a child's name in their own family at any time. It requires `0024_family_forms.sql` and stops with an error without it. It does not depend on `0022`, `0023` or `0025`. It gives up after three seconds if it cannot get its locks: retry at a quiet moment. It has not been applied to any Neon database yet. Apply it as the owner before merging, because merging deploys, then grant only:
 
 ```sql
 GRANT EXECUTE ON FUNCTION portal.add_own_child(text,uuid,text) TO goldleaf_portal_runtime;
 ```
 
-Check with `has_function_privilege` that the runtime can execute it and PUBLIC cannot. To roll back, revoke that grant or redeploy the previous application: the form then asks the parent to message Goldleaf. Children already added stay. Run `db/tests/parent-add-child.sql` and `db/tests/family-forms-concurrency.sh` only on a disposable database.
+The runtime already holds the grant for `portal.rename_child`. Check with `has_function_privilege` that the runtime can execute both and PUBLIC neither, and with `has_table_privilege` that the runtime has no access to `portal.child_name_changes`. Read the rename history as the owner. To roll back, revoke the grant above or redeploy the previous application: the form then asks the parent to message Goldleaf. Children already added stay. Run `db/tests/parent-add-child.sql` and `db/tests/family-forms-concurrency.sh` only on a disposable database.

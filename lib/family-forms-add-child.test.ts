@@ -1,13 +1,15 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { AddChildOutcome } from "../components/portal/forms/parent/AddChild";
 import { FormList, type ListRow } from "../components/portal/forms/parent/FormList";
 import { FormsCard } from "../components/portal/forms/parent/FormsCard";
-import { addChildMessages, addChildReason, type AddChildReason } from "../components/portal/forms/parent/logic";
+import { aboutName, childMessages, childReason, type ChildReason } from "../components/portal/forms/parent/logic";
+import { ChildSelector } from "../components/portal/learning/ChildSelector";
 import { formKeys } from "./portal/forms/definition";
-import { ownChildInput } from "./portal/learning-schemas";
+import { ownChildInput, ownChildName } from "./portal/learning-schemas";
 import { onPhoneTabs } from "./portal/role-links";
 
 const rows: ListRow[] = formKeys.map((form) => ({
@@ -76,6 +78,7 @@ test("each refusal has its own message", () => {
     [{ code: "55000" }, "closed"],
     [{ code: "22023" }, "invalid"],
     [{ code: "54000" }, "limit"],
+    [{ code: "23505" }, "taken"],
     [{ code: "42501", message: "not authorised" }, "access"],
     [{ code: "42501", message: "permission denied for function add_own_child" }, "missing"],
     [{ code: "42883" }, "missing"],
@@ -83,9 +86,10 @@ test("each refusal has its own message", () => {
     [new Error("offline"), "failed"],
     [null, "failed"],
   ] as const;
-  for (const [error, reason] of cases) assert.equal(addChildReason(error), reason);
-  assert.equal(new Set(Object.values(addChildMessages)).size, 6);
-  assert.match(addChildMessages.missing, /message/);
+  for (const [error, reason] of cases) assert.equal(childReason(error), reason);
+  assert.equal(new Set(Object.values(childMessages)).size, 7);
+  assert.match(childMessages.missing, /message/);
+  assert.deepEqual((Object.keys(childMessages) as ChildReason[]).filter(aboutName), ["invalid", "taken"]);
 });
 
 test("the home card lists each child once there is more than one", () => {
@@ -105,8 +109,8 @@ test("a name needs a letter in any script", () => {
 });
 
 test("each failure is shown where it belongs", () => {
-  const show = (reason: AddChildReason) => renderToStaticMarkup(createElement(AddChildOutcome, {
-    error: { ok: false, reason, message: addChildMessages[reason] }, first: true, pending: false,
+  const show = (reason: ChildReason) => renderToStaticMarkup(createElement(AddChildOutcome, {
+    error: { ok: false, reason, message: childMessages[reason] }, first: true, pending: false,
   }));
   assert.doesNotMatch(show("invalid"), /full name|parent\/messages/);
   for (const reason of ["access", "failed"] as const) {
@@ -124,4 +128,37 @@ test("parents get a Forms phone tab, admins keep it under More", () => {
   assert.equal(onPhoneTabs("admin", "forms"), false);
   assert.equal(onPhoneTabs("admin", "messages"), true);
   assert.equal(onPhoneTabs("parent", "settings"), false);
+});
+
+const rename = { action: async () => null, actor: add.actor };
+
+test("each child's name can be changed from its pack, open or closed", () => {
+  const second = rows.map((row) => ({ ...row, child_id: "child-2", child_name: "Rosie Test" }));
+  for (const open of [true, false]) {
+    const html = list({ open, rows: [...rows, ...second], add, rename });
+    assert.equal(html.match(/<summary[^>]*>Change name<span class="sr-only"> for /g)?.length, 2);
+    assert.match(html, /<label for="child-name-child-2"[^>]*>Child’s full name<\/label>/);
+    assert.match(html, /name="childId" value="child-2"/);
+    assert.match(html, /<input[^>]*id="child-name-child-2"[^>]*value="Rosie Test"/);
+  }
+  assert.equal(filled(list({ open: true, rows, add, rename })), 1);
+  assert.doesNotMatch(list({ open: true, rows, add }), /Change name/);
+});
+
+test("a new name follows the same rule as a new child's", () => {
+  const ok = (name: string) => ownChildName.safeParse({ childId: "10000000-0000-4000-8000-000000000001", name }).success;
+  assert.equal(ok(" Zoë "), true);
+  for (const name of ["", "123", "a".repeat(121)]) assert.equal(ok(name), false);
+});
+
+test("pages with no child lead to the forms page, where one is added", () => {
+  const html = renderToStaticMarkup(createElement(ChildSelector, { options: [] }));
+  assert.match(html, /<a[^>]*href="\/parent\/forms"[^>]*>Go to family forms<\/a>/);
+});
+
+test("the forms page passes both actions, and each checks for a parent", () => {
+  const source = (name: string) => readFileSync(new URL(`../app/(portal)/(provider)/parent/forms/${name}`, import.meta.url), "utf8");
+  assert.match(source("page.tsx"), /action: addChild,[^]*rename=\{\{ action: changeChildName, actor \}\}/);
+  assert.match(source("actions.ts"), /function childAction[^]*requireActionActor\([^]*?"parent"\)/);
+  for (const name of ["addChild", "changeChildName"]) assert.match(source("actions.ts"), new RegExp(`function ${name}\\([^}]*return childAction\\(form,`));
 });

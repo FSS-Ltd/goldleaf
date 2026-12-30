@@ -54,6 +54,14 @@ overlap "$(add e 'New Child')" "$(add f 'new  child')"
 [ "$(head -1 "$tmp_dir/first")" = "$(head -1 "$tmp_dir/second")" ]
 [ "$(psql_test -c "SELECT count(*) FROM portal.children WHERE family_id='$family' AND lower(display_name)='new child'")" = 1 ]
 
+# Two parents giving different children the same name leave one of each.
+named() { psql_test -c "SELECT id FROM portal.children WHERE family_id='$family' AND lower(display_name)='$1'"; }
+psql_test -c "$(add e 'Other Child')" >/dev/null
+rename() { printf "SELECT portal.rename_child('forms-race-%s','%s','Same Name');" "$1" "$2"; }
+overlap "$(rename e "$(named 'new child')")" "$(rename f "$(named 'other child')")"
+[ "$second_status" != 0 ]
+grep -q 'name already used' "$tmp_dir/second"
+
 # An outsider is refused at once, without waiting for the family lock.
 rm -f "$tmp_dir/input"
 mkfifo "$tmp_dir/input"
@@ -70,6 +78,10 @@ wait "$holder"
 
 # Removal and adding wait for each other, and a removed parent is refused.
 overlap "$(remove e)" "$(add e 'Late Child')"
+[ "$second_status" != 0 ]
+grep -q 'not authorised' "$tmp_dir/second"
+psql_test -c "INSERT INTO portal.memberships(subject,role,family_id) VALUES ('forms-race-g','parent','$family')" >/dev/null
+overlap "$(remove g)" "$(rename g "$(named 'other child')")"
 [ "$second_status" != 0 ]
 grep -q 'not authorised' "$tmp_dir/second"
 overlap "$(add f 'Last Child')" "$(remove f)"

@@ -11,8 +11,11 @@ export const childInput = z.object({
   familyId: uuid,
   name: z.string().trim().min(1).max(120),
 }).strict();
-/** A parent adding their own child. The name needs a letter in any script, which SQL cannot test without depending on its locale. */
-export const ownChildInput = z.object({ familyId: uuid, name: z.string().trim().refine(isSignedName) }).strict();
+/** The name needs a letter in any script, which SQL cannot test without depending on its locale. */
+const parentChildName = z.string().trim().refine(isSignedName);
+/** A parent adding, or renaming, their own child. */
+export const ownChildInput = z.object({ familyId: uuid, name: parentChildName }).strict();
+export const ownChildName = z.object({ childId: uuid, name: parentChildName }).strict();
 export const childRow = z.object({ id: uuid, family_id: uuid, display_name: z.string().min(1).max(120) });
 export const sessionInput = z.object({
   id: uuid,

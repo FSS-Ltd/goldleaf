@@ -3073,15 +3073,6 @@
       "id": "logic_formsmissing"
     },
     {
-      "label": "addChildReason()",
-      "file_type": "code",
-      "source_file": "components/portal/forms/parent/logic.ts",
-      "source_location": "L53",
-      "community": 0,
-      "norm_label": "addchildreason()",
-      "id": "logic_addchildreason"
-    },
-    {
       "label": "createSaveQueue()",
       "file_type": "code",
       "source_file": "components/portal/forms/parent/logic.ts",
@@ -7357,24 +7348,6 @@
       "id": "children_createchild"
     },
     {
-      "label": "AddChildError",
-      "file_type": "code",
-      "source_file": "lib/portal/children.ts",
-      "source_location": "L14",
-      "community": 0,
-      "norm_label": "addchilderror",
-      "id": "children_addchilderror"
-    },
-    {
-      "label": ".constructor()",
-      "file_type": "code",
-      "source_file": "lib/portal/children.ts",
-      "source_location": "L15",
-      "community": 0,
-      "norm_label": ".constructor()",
-      "id": "children_addchilderror_constructor"
-    },
-    {
       "label": "addOwnChild()",
       "file_type": "code",
       "source_file": "lib/portal/children.ts",
@@ -9123,6 +9096,132 @@
       "community": 6,
       "norm_label": "formscard()",
       "id": "formscard_formscard"
+    },
+    {
+      "label": "childFailure()",
+      "file_type": "code",
+      "source_file": "app/(portal)/(provider)/parent/forms/actions.ts",
+      "source_location": "L115",
+      "id": "actions_childfailure",
+      "community": 4,
+      "norm_label": "childfailure()"
+    },
+    {
+      "label": "childAction()",
+      "file_type": "code",
+      "source_file": "app/(portal)/(provider)/parent/forms/actions.ts",
+      "source_location": "L118",
+      "id": "actions_childaction",
+      "community": 4,
+      "norm_label": "childaction()"
+    },
+    {
+      "label": "changeChildName()",
+      "file_type": "code",
+      "source_file": "app/(portal)/(provider)/parent/forms/actions.ts",
+      "source_location": "L138",
+      "id": "actions_changechildname",
+      "community": 4,
+      "norm_label": "changechildname()"
+    },
+    {
+      "label": "ChildForm.tsx",
+      "file_type": "code",
+      "source_file": "components/portal/forms/parent/ChildForm.tsx",
+      "source_location": "L1",
+      "id": "components_portal_forms_parent_childform_tsx",
+      "community": 2,
+      "norm_label": "childform.tsx"
+    },
+    {
+      "label": "useChildForm()",
+      "file_type": "code",
+      "source_file": "components/portal/forms/parent/ChildForm.tsx",
+      "source_location": "L11",
+      "id": "childform_usechildform",
+      "community": 2,
+      "norm_label": "usechildform()"
+    },
+    {
+      "label": "ActorFields()",
+      "file_type": "code",
+      "source_file": "components/portal/forms/parent/ChildForm.tsx",
+      "source_location": "L40",
+      "id": "childform_actorfields",
+      "community": 2,
+      "norm_label": "actorfields()"
+    },
+    {
+      "label": "NameField()",
+      "file_type": "code",
+      "source_file": "components/portal/forms/parent/ChildForm.tsx",
+      "source_location": "L49",
+      "id": "childform_namefield",
+      "community": 2,
+      "norm_label": "namefield()"
+    },
+    {
+      "label": "aboutName()",
+      "file_type": "code",
+      "source_file": "components/portal/forms/parent/logic.ts",
+      "source_location": "L54",
+      "id": "logic_aboutname",
+      "community": 2,
+      "norm_label": "aboutname()"
+    },
+    {
+      "label": "childReason()",
+      "file_type": "code",
+      "source_file": "components/portal/forms/parent/logic.ts",
+      "source_location": "L57",
+      "id": "logic_childreason",
+      "community": 2,
+      "norm_label": "childreason()"
+    },
+    {
+      "label": "RenameChild.tsx",
+      "file_type": "code",
+      "source_file": "components/portal/forms/parent/RenameChild.tsx",
+      "source_location": "L1",
+      "id": "components_portal_forms_parent_renamechild_tsx",
+      "community": 2,
+      "norm_label": "renamechild.tsx"
+    },
+    {
+      "label": "RenameChild()",
+      "file_type": "code",
+      "source_file": "components/portal/forms/parent/RenameChild.tsx",
+      "source_location": "L9",
+      "id": "renamechild_renamechild",
+      "community": 2,
+      "norm_label": "renamechild()"
+    },
+    {
+      "label": "source()",
+      "file_type": "code",
+      "source_file": "lib/family-forms-add-child.test.ts",
+      "source_location": "L159",
+      "id": "family_forms_add_child_test_source",
+      "community": 22,
+      "norm_label": "source()"
+    },
+    {
+      "label": "ChildError",
+      "file_type": "code",
+      "source_file": "lib/portal/children.ts",
+      "source_location": "L14",
+      "id": "children_childerror",
+      "community": 2,
+      "norm_label": "childerror"
+    },
+    {
+      "label": ".constructor()",
+      "file_type": "code",
+      "source_file": "lib/portal/children.ts",
+      "source_location": "L15",
+      "id": "children_childerror_constructor",
+      "community": 2,
+      "norm_label": ".constructor()"
     }
   ],
   "links": [
@@ -14230,18 +14329,6 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "components/portal/forms/parent/logic.ts",
-      "source_location": "L53",
-      "weight": 1.0,
-      "_src": "components_portal_forms_parent_logic_ts",
-      "_tgt": "logic_addchildreason",
-      "confidence_score": 1.0,
-      "source": "components_portal_forms_parent_logic_ts",
-      "target": "logic_addchildreason"
-    },
-    {
-      "relation": "contains",
-      "confidence": "EXTRACTED",
-      "source_file": "components/portal/forms/parent/logic.ts",
       "source_location": "L65",
       "weight": 1.0,
       "_src": "components_portal_forms_parent_logic_ts",
@@ -14468,18 +14555,6 @@
     },
     {
       "relation": "calls",
-      "confidence": "EXTRACTED",
-      "source_file": "components/portal/forms/parent/logic.ts",
-      "source_location": "L54",
-      "weight": 1.0,
-      "_src": "logic_formsmissing",
-      "_tgt": "logic_addchildreason",
-      "confidence_score": 1.0,
-      "source": "logic_formsmissing",
-      "target": "logic_addchildreason"
-    },
-    {
-      "relation": "calls",
       "confidence": "INFERRED",
       "confidence_score": 0.8,
       "source_file": "lib/portal/forms/gate.ts",
@@ -14489,18 +14564,6 @@
       "_tgt": "gate_getformsgate",
       "source": "logic_formsmissing",
       "target": "gate_getformsgate"
-    },
-    {
-      "relation": "calls",
-      "confidence": "INFERRED",
-      "confidence_score": 0.8,
-      "source_file": "lib/portal/children.ts",
-      "source_location": "L29",
-      "weight": 1.0,
-      "_src": "logic_addchildreason",
-      "_tgt": "children_addownchild",
-      "source": "logic_addchildreason",
-      "target": "children_addownchild"
     },
     {
       "relation": "calls",
@@ -21742,18 +21805,6 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "lib/portal/children.ts",
-      "source_location": "L14",
-      "weight": 1.0,
-      "_src": "lib_portal_children_ts",
-      "_tgt": "children_addchilderror",
-      "confidence_score": 1.0,
-      "source": "lib_portal_children_ts",
-      "target": "children_addchilderror"
-    },
-    {
-      "relation": "contains",
-      "confidence": "EXTRACTED",
-      "source_file": "lib/portal/children.ts",
       "source_location": "L21",
       "weight": 1.0,
       "_src": "lib_portal_children_ts",
@@ -21785,18 +21836,6 @@
       "confidence_score": 1.0,
       "source": "lib_portal_children_ts",
       "target": "children_renamechild"
-    },
-    {
-      "relation": "method",
-      "confidence": "EXTRACTED",
-      "source_file": "lib/portal/children.ts",
-      "source_location": "L15",
-      "weight": 1.0,
-      "_src": "children_addchilderror",
-      "_tgt": "children_addchilderror_constructor",
-      "confidence_score": 1.0,
-      "source": "children_addchilderror",
-      "target": "children_addchilderror_constructor"
     },
     {
       "relation": "contains",
@@ -23999,6 +24038,282 @@
       "confidence_score": 1.0,
       "source": "components_portal_forms_admin_password_tsx",
       "target": "password_password"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "app/(portal)/(provider)/parent/forms/actions.ts",
+      "source_location": "L115",
+      "weight": 1.0,
+      "_src": "app_portal_provider_parent_forms_actions_ts",
+      "_tgt": "actions_childfailure",
+      "source": "app_portal_provider_parent_forms_actions_ts",
+      "target": "actions_childfailure",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "app/(portal)/(provider)/parent/forms/actions.ts",
+      "source_location": "L118",
+      "weight": 1.0,
+      "_src": "app_portal_provider_parent_forms_actions_ts",
+      "_tgt": "actions_childaction",
+      "source": "app_portal_provider_parent_forms_actions_ts",
+      "target": "actions_childaction",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "app/(portal)/(provider)/parent/forms/actions.ts",
+      "source_location": "L138",
+      "weight": 1.0,
+      "_src": "app_portal_provider_parent_forms_actions_ts",
+      "_tgt": "actions_changechildname",
+      "source": "app_portal_provider_parent_forms_actions_ts",
+      "target": "actions_changechildname",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "calls",
+      "confidence": "EXTRACTED",
+      "source_file": "app/(portal)/(provider)/parent/forms/actions.ts",
+      "source_location": "L122",
+      "weight": 1.0,
+      "_src": "actions_childaction",
+      "_tgt": "actions_childfailure",
+      "source": "actions_childfailure",
+      "target": "actions_childaction",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "calls",
+      "confidence": "EXTRACTED",
+      "source_file": "app/(portal)/(provider)/parent/forms/actions.ts",
+      "source_location": "L135",
+      "weight": 1.0,
+      "_src": "actions_addchild",
+      "_tgt": "actions_childaction",
+      "source": "actions_childaction",
+      "target": "actions_addchild",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "calls",
+      "confidence": "EXTRACTED",
+      "source_file": "app/(portal)/(provider)/parent/forms/actions.ts",
+      "source_location": "L139",
+      "weight": 1.0,
+      "_src": "actions_changechildname",
+      "_tgt": "actions_childaction",
+      "source": "actions_childaction",
+      "target": "actions_changechildname",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "calls",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "app/(portal)/(provider)/parent/forms/actions.ts",
+      "source_location": "L120",
+      "weight": 1.0,
+      "_src": "actions_childaction",
+      "_tgt": "action_actor_requireactionactor",
+      "source": "actions_childaction",
+      "target": "action_actor_requireactionactor"
+    },
+    {
+      "relation": "calls",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "app/(portal)/(provider)/parent/forms/actions.ts",
+      "source_location": "L120",
+      "weight": 1.0,
+      "_src": "actions_childaction",
+      "_tgt": "route_get",
+      "source": "actions_childaction",
+      "target": "route_get"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "components/portal/forms/parent/ChildForm.tsx",
+      "source_location": "L11",
+      "weight": 1.0,
+      "_src": "components_portal_forms_parent_childform_tsx",
+      "_tgt": "childform_usechildform",
+      "source": "components_portal_forms_parent_childform_tsx",
+      "target": "childform_usechildform",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "components/portal/forms/parent/ChildForm.tsx",
+      "source_location": "L40",
+      "weight": 1.0,
+      "_src": "components_portal_forms_parent_childform_tsx",
+      "_tgt": "childform_actorfields",
+      "source": "components_portal_forms_parent_childform_tsx",
+      "target": "childform_actorfields",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "components/portal/forms/parent/ChildForm.tsx",
+      "source_location": "L49",
+      "weight": 1.0,
+      "_src": "components_portal_forms_parent_childform_tsx",
+      "_tgt": "childform_namefield",
+      "source": "components_portal_forms_parent_childform_tsx",
+      "target": "childform_namefield",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "calls",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "components/portal/forms/parent/RenameChild.tsx",
+      "source_location": "L12",
+      "weight": 1.0,
+      "_src": "renamechild_renamechild",
+      "_tgt": "childform_usechildform",
+      "source": "childform_usechildform",
+      "target": "renamechild_renamechild"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "components/portal/forms/parent/logic.ts",
+      "source_location": "L54",
+      "weight": 1.0,
+      "_src": "components_portal_forms_parent_logic_ts",
+      "_tgt": "logic_aboutname",
+      "source": "components_portal_forms_parent_logic_ts",
+      "target": "logic_aboutname",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "components/portal/forms/parent/logic.ts",
+      "source_location": "L57",
+      "weight": 1.0,
+      "_src": "components_portal_forms_parent_logic_ts",
+      "_tgt": "logic_childreason",
+      "source": "components_portal_forms_parent_logic_ts",
+      "target": "logic_childreason",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "calls",
+      "confidence": "EXTRACTED",
+      "source_file": "components/portal/forms/parent/logic.ts",
+      "source_location": "L58",
+      "weight": 1.0,
+      "_src": "logic_childreason",
+      "_tgt": "logic_formsmissing",
+      "source": "logic_formsmissing",
+      "target": "logic_childreason",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "calls",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "components/portal/forms/parent/RenameChild.tsx",
+      "source_location": "L30",
+      "weight": 1.0,
+      "_src": "renamechild_renamechild",
+      "_tgt": "logic_aboutname",
+      "source": "logic_aboutname",
+      "target": "renamechild_renamechild"
+    },
+    {
+      "relation": "calls",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "components/portal/forms/parent/AddChild.tsx",
+      "source_location": "L31",
+      "weight": 1.0,
+      "_src": "addchild_addchildoutcome",
+      "_tgt": "logic_aboutname",
+      "source": "logic_aboutname",
+      "target": "addchild_addchildoutcome"
+    },
+    {
+      "relation": "calls",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "lib/portal/children.ts",
+      "source_location": "L29",
+      "weight": 1.0,
+      "_src": "children_addownchild",
+      "_tgt": "logic_childreason",
+      "source": "logic_childreason",
+      "target": "children_addownchild"
+    },
+    {
+      "relation": "calls",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "lib/portal/children.ts",
+      "source_location": "L48",
+      "weight": 1.0,
+      "_src": "children_renamechild",
+      "_tgt": "logic_childreason",
+      "source": "logic_childreason",
+      "target": "children_renamechild"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "components/portal/forms/parent/RenameChild.tsx",
+      "source_location": "L9",
+      "weight": 1.0,
+      "_src": "components_portal_forms_parent_renamechild_tsx",
+      "_tgt": "renamechild_renamechild",
+      "source": "components_portal_forms_parent_renamechild_tsx",
+      "target": "renamechild_renamechild",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "lib/family-forms-add-child.test.ts",
+      "source_location": "L159",
+      "weight": 1.0,
+      "_src": "lib_family_forms_add_child_test_ts",
+      "_tgt": "family_forms_add_child_test_source",
+      "source": "lib_family_forms_add_child_test_ts",
+      "target": "family_forms_add_child_test_source",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "lib/portal/children.ts",
+      "source_location": "L14",
+      "weight": 1.0,
+      "_src": "lib_portal_children_ts",
+      "_tgt": "children_childerror",
+      "source": "lib_portal_children_ts",
+      "target": "children_childerror",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "source_file": "lib/portal/children.ts",
+      "source_location": "L15",
+      "weight": 1.0,
+      "_src": "children_childerror",
+      "_tgt": "children_childerror_constructor",
+      "source": "children_childerror",
+      "target": "children_childerror_constructor",
+      "confidence_score": 1.0
     }
   ],
   "hyperedges": []

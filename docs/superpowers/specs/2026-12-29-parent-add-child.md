@@ -40,7 +40,7 @@ Migration `0026_parent_add_child.sql`. One new table, `portal.child_name_changes
 3. A parent cannot give two children in the family the same name, compared as in rule 5: 23505. An admin can.
 4. Every change keeps the old name, the new name, who and when in `portal.child_name_changes`. A child's name sits above health and collection facts, so a change has to be traceable. Forms already signed keep the name used at signing. No screen shows the history, and the runtime cannot read it.
 
-Runtime grant: `GRANT EXECUTE ON FUNCTION portal.add_own_child(text,uuid,text) TO goldleaf_portal_runtime`. Apply the migration and grant before merging, because merging deploys.
+Runtime grant: `GRANT EXECUTE ON FUNCTION portal.add_own_child(text,uuid,text) TO goldleaf_portal_runtime`. Apply the migration and grant before merging, because merging deploys. Done for development and production on 30 December 2026.
 
 ## Screens
 

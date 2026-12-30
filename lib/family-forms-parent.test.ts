@@ -215,12 +215,11 @@ test("forms left counts required forms for every child", () => {
   assert.equal(requiredLeft([]), 0);
 });
 
-test("the home card counts per child once there is more than one", () => {
+test("the home card counts required forms for each child", () => {
   const named = (name: string, returned: string[] = []) => childRows(name, returned).map((row) => ({ ...row, child_name: name }));
   const five = formKeys.filter((key) => key !== "faith");
-  assert.equal(toReturn(named("Rosie", ["registration"])), "4 forms still to return.");
-  assert.equal(toReturn(named("Rosie", five.slice(1))), "1 form still to return.");
-  assert.equal(toReturn([...named("Rosie", five.slice(2)), ...named("Samuel", ["registration"])]), "Rosie: 2 to return. Samuel: 4 to return.");
-  assert.equal(toReturn([...named("Rosie", five), ...named("Samuel")]), "Rosie: all returned. Samuel: 5 to return.");
-  assert.equal(toReturn(named("Rosie", five)), "All forms returned.");
+  assert.deepEqual(toReturn([...named("Rosie", five), ...named("Samuel", ["registration"])]), [
+    { id: "Rosie", name: "Rosie", left: 0 },
+    { id: "Samuel", name: "Samuel", left: 4 },
+  ]);
 });

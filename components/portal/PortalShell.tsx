@@ -19,6 +19,7 @@ import { PortalSessionGuard } from "./PortalSessionGuard";
 import { PortalLiveUpdates } from "./events/PortalLiveUpdates";
 import { MessageAttention } from "./MessageAttention";
 import { getMessageAttention } from "@/lib/portal/message-attention";
+import { onPhoneTabs } from "@/lib/portal/role-links";
 
 type Section =
   | "home"
@@ -154,8 +155,8 @@ export async function PortalShell({
           ]),
   ];
   const current = links.find((link) => link.section === section);
-  // On a phone the home card is the parent's route into forms, which have no tab of their own.
-  const tab = role === "parent" && section === "forms" ? "home" : section;
+  // Parents have six phone tabs, so theirs are set tighter to fit 320px.
+  const parent = role === "parent";
   return (
     <div className="group/shell min-h-screen bg-[#fef8f3] text-[#06451d] md:pl-[232px]">
       <PortalSessionGuard userId={userId} />
@@ -242,21 +243,18 @@ export async function PortalShell({
       <nav
         aria-label="Portal"
         data-portal-tabs
-        className="fixed inset-x-0 bottom-0 z-20 border-t border-[#e3d7c3] bg-[#f8f3ee] px-2 py-2 group-has-[[data-editing]]/shell:hidden md:hidden"
+        className={`fixed inset-x-0 bottom-0 z-20 border-t border-[#e3d7c3] bg-[#f8f3ee] py-2 group-has-[[data-editing]]/shell:hidden md:hidden ${parent ? "px-0.5" : "px-2"}`}
       >
-        <div className="flex gap-1">
+        <div className={`flex ${parent ? "gap-0" : "gap-1"}`}>
           {links
-            // Forms stays off the phone tabs: parents use the home card, admins use More.
-            .filter((link) => link.section !== "settings" && link.section !== "forms" && (!admin || (link.section !== "staff" && link.section !== "invoices")))
+            .filter((link) => onPhoneTabs(role, link.section))
             .map((link) => (
               <Link
                 key={link.href}
                 href={link.href}
                 prefetch={false}
-                aria-current={
-                  section === link.section ? "page" : tab === link.section ? "true" : undefined
-                }
-                className={`relative flex min-h-12 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-lg px-1 py-1 text-xs font-medium text-[#1b3022] ${tab === link.section ? "bg-[#ecd081]" : ""}`}
+                aria-current={section === link.section ? "page" : undefined}
+                className={`relative flex min-h-12 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-lg py-1 font-medium text-[#1b3022] ${parent ? "whitespace-nowrap text-[11px] tracking-tight" : "px-1 text-xs"} ${section === link.section ? "bg-[#ecd081]" : ""}`}
               >
                 <link.icon size={19} className="shrink-0" aria-hidden="true" />
                 {link.label}

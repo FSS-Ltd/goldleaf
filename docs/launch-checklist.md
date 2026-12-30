@@ -19,7 +19,8 @@ Content
 - [ ] Family forms: before each child's first session, email the parent the Terms and the agreed fee. The law asks for a copy they can keep.
 - [ ] A short written policy on how Goldleaf handles safeguarding information. The privacy notice relies on a legal condition that needs one.
 - [ ] Check the supplier agreements (Vercel, Clerk, Resend, Neon) apply to the plans in use.
-- [ ] Family forms: once the documents are approved and the address is in place, open the forms at `/admin/forms`.
+- [x] Family forms: opened at `/admin/forms` by the client on 29 December 2026.
+- [x] Family forms: `db/migrations/0026_parent_add_child.sql` and its grant applied to development and production on 30 December 2026, before merging the change that lets parents add their own child (`db/README.md`).
 - [ ] Give families the holiday closure dates. The Terms say announced closures carry no credit.
 - [ ] Set a yearly reminder to delete records that have passed the periods in the privacy notice. Deletion is manual.
 - [ ] Family forms: wording for families who join after January 2027. Form 1 mentions "Friday 1st January" and "January 2027 fees".

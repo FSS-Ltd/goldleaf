@@ -2,8 +2,9 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { failureMessages, isSignedName, type FailureReason, type SaveResult, type SignResult } from "@/components/portal/forms/parent/logic";
+import { childMessages, failureMessages, isSignedName, type ChildReason, type ChildState, type FailureReason, type SaveResult, type SignResult } from "@/components/portal/forms/parent/logic";
 import { requireActionActor, type ActionActor } from "@/lib/portal/action-actor";
+import { ChildError, addOwnChild, renameChild } from "@/lib/portal/children";
 import { parseDraft, parseSubmission, type Answers } from "@/lib/portal/forms/answers";
 import { familyForms, formKeys, signatureConfirmation, type FormKey } from "@/lib/portal/forms/definition";
 import { getFormsGate } from "@/lib/portal/forms/gate";
@@ -109,4 +110,35 @@ export async function signForm(actor: ActionActor, target: FormTarget, input: un
   } catch (error) {
     return refused(error);
   }
+}
+
+const childFailure = (reason: ChildReason) => ({ ok: false as const, reason, message: childMessages[reason] });
+
+/** `run` returns the ID of the child it changed. */
+async function childAction(form: FormData, run: () => Promise<string>): Promise<ChildState> {
+  try {
+    await requireActionActor({ userId: form.get("actorUserId"), authSessionId: form.get("actorSessionId") }, "parent");
+  } catch {
+    return childFailure("access");
+  }
+  try {
+    const childId = await run();
+    revalidatePath("/parent");
+    revalidatePath("/parent/forms");
+    return { ok: true, childId };
+  } catch (error) {
+    return childFailure(error instanceof ChildError ? error.reason : "failed");
+  }
+}
+
+export async function addChild(_previous: ChildState, form: FormData): Promise<ChildState> {
+  return childAction(form, () => addOwnChild({ familyId: form.get("familyId"), name: form.get("name") }));
+}
+
+export async function changeChildName(_previous: ChildState, form: FormData): Promise<ChildState> {
+  return childAction(form, async () => {
+    const childId = String(form.get("childId"));
+    await renameChild({ childId, name: form.get("name") });
+    return childId;
+  });
 }

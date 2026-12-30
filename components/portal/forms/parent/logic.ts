@@ -35,6 +35,30 @@ export function formsMissing(error: unknown): boolean {
   return code === "42883" || (code === "42501" && typeof message === "string" && message.startsWith("permission denied for function"));
 }
 
+export type ChildReason = "closed" | "invalid" | "taken" | "limit" | "access" | "missing" | "failed";
+export type ChildState = { ok: true; childId: string } | { ok: false; reason: ChildReason; message: string } | null;
+
+export const childMessages: Record<ChildReason, string> = {
+  closed: "Forms are closed at the moment, so your child could not be added.",
+  invalid: "Enter your child’s full name.",
+  taken: "Another child in your family already has that name.",
+  limit: "Your family has reached the number of children you can add here. Send Goldleaf a message to add another.",
+  access: "We could not check your access. Reload the page and try again.",
+  missing: "Adding a child is not available yet. Send Goldleaf a message and we will add your child.",
+  failed: "We could not reach Goldleaf. Try again in a moment.",
+};
+
+const childCodes: Record<string, ChildReason> = { "55000": "closed", "22023": "invalid", "23505": "taken", "54000": "limit", "42501": "access" };
+
+/** Said on the name field. The rest is said by the button. */
+export const aboutName = (reason: ChildReason) => reason === "invalid" || reason === "taken";
+
+/** What a database refusal means. A missing function or grant is checked first, as it shares a code with refused access. */
+export function childReason(error: unknown): ChildReason {
+  if (formsMissing(error)) return "missing";
+  return childCodes[String((error as { code?: unknown } | null)?.code)] ?? "failed";
+}
+
 export type SaveState = { status: "idle" | "saving" | "saved" } | { status: "error"; reason: FailureReason; message: string };
 
 /**
@@ -199,13 +223,10 @@ export function formsDueLine(due: string, now: Date, left: number, children: num
   return `Please return the five forms${children > 1 ? " for each child" : ""} by ${part.weekday} ${part.day} ${part.month}.`;
 }
 
-/** The home card's count. With more than one child it is said per child, so it is clear whose forms are left. */
-export function toReturn(rows: (Dates & { child_id: string; child_name: string; form: FormKey })[]): string {
-  if (requiredLeft(rows) === 0) return "All forms returned.";
-  const children = [...new Set(rows.map((row) => row.child_id))].map((id) => {
+/** Required forms still to return for each child, for the home card. */
+export function toReturn(rows: (Dates & { child_id: string; child_name: string; form: FormKey })[]) {
+  return [...new Set(rows.map((row) => row.child_id))].map((id) => {
     const own = rows.filter((row) => row.child_id === id);
-    return { name: own[0].child_name, left: requiredFormCount - returnedCount(own) };
+    return { id, name: own[0].child_name, left: requiredFormCount - returnedCount(own) };
   });
-  if (children.length === 1) return `${children[0].left} ${children[0].left === 1 ? "form" : "forms"} still to return.`;
-  return children.map(({ name, left }) => `${name}: ${left ? `${left} to return` : "all returned"}.`).join(" ");
 }

@@ -2,8 +2,10 @@ import { Check, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { site } from "../../../../content/site";
 import { familyForms, formKeys, type FormKey } from "../../../../lib/portal/forms/definition";
-import { formsDueLine, formStatus, nextAction, requiredLeft, returnedCount } from "./logic";
+import { formsDueLine, formStatus, nextAction, requiredFormCount, requiredLeft, returnedCount } from "./logic";
+import { AddChild, type AddChildProps } from "./AddChild";
 import { PackHeader } from "./PackHeader";
+import { RenameChild, type RenameChildProps } from "./RenameChild";
 
 export type ListRow = {
   child_id: string;
@@ -58,7 +60,7 @@ function FormRow({ row, open, action, filled }: { row: ListRow; open: boolean; a
 }
 
 /** `open` is null when the forms cannot be reached at all. */
-export function FormList({ open, rows }: { open: boolean | null; rows: ListRow[] }) {
+export function FormList({ open, rows, add, rename }: { open: boolean | null; rows: ListRow[]; add?: AddChildProps; rename?: RenameChildProps }) {
   const packs = [...new Set(rows.map((row) => row.child_id))].map((childId) => {
     const forms = formKeys.flatMap((key) => rows.filter((row) => row.child_id === childId && row.form === key));
     return { childId, forms, next: open ? nextAction(forms) : null };
@@ -73,10 +75,12 @@ export function FormList({ open, rows }: { open: boolean | null; rows: ListRow[]
       {open === null ? (
         <p className="mt-5 text-base">Forms are not available right now. Please try again later.</p>
       ) : rows.length === 0 ? (
-        <p className="mt-5 text-base">
-          Goldleaf needs to add your child before you can fill in their forms.{" "}
-          <Link href="/parent/messages" prefetch={false} className={message}>Send Goldleaf a message</Link>
-        </p>
+        open && add ? null : (
+          <p className="mt-5 text-base">
+            Goldleaf needs to add your child before you can fill in their forms.{" "}
+            <Link href="/parent/messages" prefetch={false} className={message}>Send Goldleaf a message</Link>
+          </p>
+        )
       ) : (
         <>
           {!open && (
@@ -86,7 +90,7 @@ export function FormList({ open, rows }: { open: boolean | null; rows: ListRow[]
             </p>
           )}
           {packs.map(({ childId, forms, next }) => (
-            <section key={childId} className="mt-4 overflow-hidden rounded-[14px] border border-[#d8c9ad] bg-white">
+            <section key={childId} id={`pack-${childId}`} tabIndex={-1} aria-label={forms[0].child_name} className="mt-4 overflow-hidden rounded-[14px] border border-[#d8c9ad] bg-white">
               <PackHeader name={forms[0].child_name} returned={returnedCount(forms)} />
               <ul className="divide-y divide-[#e3d7c3]">
                 {forms.map((row) => (
@@ -100,9 +104,14 @@ export function FormList({ open, rows }: { open: boolean | null; rows: ListRow[]
                   </li>
                 ))}
               </ul>
+              {rename && <RenameChild {...rename} childId={childId} name={forms[0].child_name} />}
             </section>
           ))}
         </>
+      )}
+      {/* One place in the tree for both states, so it can move focus to the new child's forms. */}
+      {open && add && (
+        <AddChild {...add} first={rows.length === 0} due={formsDueLine(site.familyFormsDue, new Date(), requiredFormCount, 1)} />
       )}
     </div>
   );

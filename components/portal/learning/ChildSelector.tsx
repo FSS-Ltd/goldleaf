@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { Child } from "@/lib/portal/learning-schemas";
 
 export function ChildSelector({
@@ -10,7 +11,8 @@ export function ChildSelector({
   if (options.length === 0)
     return (
       <p className="mt-5 text-sm">
-        No children have been added to your family yet.
+        No children have been added to your family yet.{" "}
+        <Link href="/parent/forms" prefetch={false} className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4">Go to family forms</Link>
       </p>
     );
   if (options.length === 1)

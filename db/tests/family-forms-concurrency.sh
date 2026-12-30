@@ -46,6 +46,48 @@ INSERT INTO portal.memberships(subject,role,family_id) VALUES ('forms-race-a','p
 SELECT portal.set_forms_gate('forms-race-admin',true,'https://example.test/privacy','https://example.test/terms');
 SQL
 
+# Two parents adding the same child at once make one record.
+psql_test -c "INSERT INTO portal.memberships(subject,role,family_id) VALUES ('forms-race-e','parent','$family'),('forms-race-f','parent','$family')" >/dev/null
+add() { printf "SELECT portal.add_own_child('forms-race-%s','$family','%s');" "$1" "$2"; }
+overlap "$(add e 'New Child')" "$(add f 'new  child')"
+[ "$second_status" = 0 ]
+[ "$(head -1 "$tmp_dir/first")" = "$(head -1 "$tmp_dir/second")" ]
+[ "$(psql_test -c "SELECT count(*) FROM portal.children WHERE family_id='$family' AND lower(display_name)='new child'")" = 1 ]
+
+# Two parents giving different children the same name leave one of each.
+named() { psql_test -c "SELECT id FROM portal.children WHERE family_id='$family' AND lower(display_name)='$1'"; }
+psql_test -c "$(add e 'Other Child')" >/dev/null
+rename() { printf "SELECT portal.rename_child('forms-race-%s','%s','Same Name');" "$1" "$2"; }
+overlap "$(rename e "$(named 'new child')")" "$(rename f "$(named 'other child')")"
+[ "$second_status" != 0 ]
+grep -q 'name already used' "$tmp_dir/second"
+
+# An outsider is refused at once, without waiting for the family lock.
+rm -f "$tmp_dir/input"
+mkfifo "$tmp_dir/input"
+psql_test <"$tmp_dir/input" >"$tmp_dir/first" 2>&1 &
+holder=$!
+exec 3>"$tmp_dir/input"
+printf '%s\n' 'BEGIN;' "SELECT 1 FROM portal.families WHERE id='$family' FOR UPDATE;" '\echo first_locked' >&3
+wait_for grep -q first_locked "$tmp_dir/first"
+if PGOPTIONS='-c lock_timeout=1s' psql_test -c "$(add nobody 'Outsider Child')" >"$tmp_dir/second" 2>&1; then echo 'Outsider added a child' >&2; exit 1; fi
+grep -q 'not authorised' "$tmp_dir/second"
+printf '%s\n' 'COMMIT;' '\q' >&3
+exec 3>&-
+wait "$holder"
+
+# Removal and adding wait for each other, and a removed parent is refused.
+overlap "$(remove e)" "$(add e 'Late Child')"
+[ "$second_status" != 0 ]
+grep -q 'not authorised' "$tmp_dir/second"
+psql_test -c "INSERT INTO portal.memberships(subject,role,family_id) VALUES ('forms-race-g','parent','$family')" >/dev/null
+overlap "$(remove g)" "$(rename g "$(named 'other child')")"
+[ "$second_status" != 0 ]
+grep -q 'not authorised' "$tmp_dir/second"
+overlap "$(add f 'Last Child')" "$(remove f)"
+[ "$second_status" = 0 ]
+grep -qx t "$tmp_dir/second"
+
 overlap "$(submit a health 73000000-0000-4000-8000-000000000001)" "$(submit b health 73000000-0000-4000-8000-000000000002)"
 [ "$second_status" = 0 ]
 [ "$(psql_test -c "SELECT string_agg(m.subject||':'||s.version,',' ORDER BY s.version) FROM portal.form_submissions s JOIN portal.memberships m ON m.id=s.membership_id WHERE s.child_id='$child' AND s.form='health'")" = 'forms-race-a:1,forms-race-b:2' ]
